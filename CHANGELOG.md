@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.15.2 (2026-11-29)
+
+- **The lock screen shakes its field on a wrong password**, as Omarchy's own
+  lock does since omacom/omarchy#20682: four swings that die down over 250ms,
+  none when Hyprland's animations are off. Ported word for word into the forked
+  `LockView.qml`; `upstream/` stays on 4.6.0rc1 until the next refresh.
+
 ## 0.15.1 (2026-11-27)
 
 - **The package builds on Omarchy 4.6.** A test of the boot image rebuild
