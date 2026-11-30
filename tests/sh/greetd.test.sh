@@ -34,7 +34,7 @@ test_the_login_screen_names_who_logged_in_last() {
   setup
   last bob
   clear_greetd
-  assert_contains "$(conf)" 'command = "/usr/share/omarchy/default/splash/greeter bob"'
+  assert_contains "$(conf)" 'command = "/usr/share/omarchy-multiuser/greeter/greeter bob"'
 }
 
 test_a_last_user_who_cant_log_in_here_is_not_named() {
@@ -43,11 +43,11 @@ test_a_last_user_who_cant_log_in_here_is_not_named() {
   for who in greeter root nobody-here '../bob' 'bob"; rm -rf /'; do
     last "$who"
     clear_greetd
-    assert_contains "$(conf)" 'command = "/usr/share/omarchy/default/splash/greeter"'
+    assert_contains "$(conf)" 'command = "/usr/share/omarchy-multiuser/greeter/greeter"'
   done
   rm -f "$T/var/lib/omarchy-multiuser/last-user"
   clear_greetd
-  assert_contains "$(conf)" 'command = "/usr/share/omarchy/default/splash/greeter"'
+  assert_contains "$(conf)" 'command = "/usr/share/omarchy-multiuser/greeter/greeter"'
 }
 
 test_the_pam_service_is_ours_only_with_omarchys_beside_it() {

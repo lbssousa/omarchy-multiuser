@@ -33,3 +33,25 @@ polkit.addRule(function (action, subject) {
         return polkit.Result.NO;
     }
 });
+
+// The login screen under greetd (greeter/) runs as the greeter user, in a
+// session of its own, and offers Suspend, Hibernate, Reboot and Shut down, as
+// SDDM's did from root: anyone at the keyboard can, which also ends the other
+// people's sessions. Only from that local, active session; inhibitors still hold.
+var OMU_GREETER_POWER = [
+    "org.freedesktop.login1.suspend",
+    "org.freedesktop.login1.suspend-multiple-sessions",
+    "org.freedesktop.login1.hibernate",
+    "org.freedesktop.login1.hibernate-multiple-sessions",
+    "org.freedesktop.login1.reboot",
+    "org.freedesktop.login1.reboot-multiple-sessions",
+    "org.freedesktop.login1.power-off",
+    "org.freedesktop.login1.power-off-multiple-sessions",
+];
+
+polkit.addRule(function (action, subject) {
+    if (subject.user == "greeter" && subject.local && subject.active &&
+        OMU_GREETER_POWER.indexOf(action.id) != -1) {
+        return polkit.Result.YES;
+    }
+});

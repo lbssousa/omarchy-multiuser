@@ -648,7 +648,7 @@ assert_greetd_logged_in() {
   assert_contains "$(greetd_conf)" "[initial_session]"
   assert_contains "$(greetd_conf)" 'command = "/usr/share/omarchy/default/splash/login-session"'
   assert_contains "$(greetd_conf)" "user = \"$1\""
-  assert_contains "$(greetd_conf)" "command = \"/usr/share/omarchy/default/splash/greeter $1\""
+  assert_contains "$(greetd_conf)" "command = \"/usr/share/omarchy-multiuser/greeter/greeter $1\""
   assert_no_file "$(ticket)"
 }
 assert_greetd_login_screen() {
@@ -719,7 +719,7 @@ test_greetd_clear_drops_an_earlier_automatic_login() {
   # The login screen still names whoever logged in last, not the automatic login.
   echo owner >"$T/state/last-user"
   omarchy-mu-login-select --greetd --clear
-  assert_contains "$(greetd_conf)" 'command = "/usr/share/omarchy/default/splash/greeter owner"'
+  assert_contains "$(greetd_conf)" 'command = "/usr/share/omarchy-multiuser/greeter/greeter owner"'
 }
 
 test_greetd_leaves_sddms_files_alone() {

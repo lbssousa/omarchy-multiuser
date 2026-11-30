@@ -36,6 +36,8 @@ OMU_GREETD_ETC_CONFIG=${OMU_GREETD_ETC_CONFIG:-$OMU_ROOT/etc/greetd/config.toml}
 # Omarchy's login screen and desktop session, as greetd runs them. They go into
 # greetd's configuration as they are, so they are never under $OMU_ROOT.
 OMU_SPLASH=${OMU_SPLASH:-/usr/share/omarchy/default/splash}
+# Our login screen (greeter/), which finds the account by its password.
+OMU_GREETER=${OMU_GREETER:-/usr/share/omarchy-multiuser/greeter/greeter}
 OMU_STATE_DIR=${OMU_STATE_DIR:-$OMU_ROOT/var/lib/omarchy-multiuser}
 # Who logged in last through greetd (omarchy-mu-login-last), whom the login
 # screen tries first; SDDM kept its own in state.conf.

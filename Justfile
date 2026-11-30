@@ -34,7 +34,7 @@ lint:
     # shell/lock imports the running shell's qs.* modules, which aren't on the
     # import path here, so qmllint's complaints about them don't count; a syntax
     # error is the one thing it reports as "Failed to parse".
-    for f in shell/lock/*.qml; do
+    for f in shell/lock/*.qml greeter/greeter.qml; do
         if /usr/lib/qt6/bin/qmllint "$f" 2>&1 | grep -F 'Failed to parse'; then exit 1; fi
     done
 

@@ -16,9 +16,14 @@ function loadRules() {
     addRule: (fn) => rules.push(fn),
   }
   vm.runInNewContext(fs.readFileSync(RULES, "utf8"), { polkit })
-  return (actionId, details, groups) => {
+  return (actionId, details, groups, who = {}) => {
     const action = { id: actionId, lookup: (k) => details[k] }
-    const subject = { isInGroup: (g) => groups.includes(g) }
+    const subject = {
+      isInGroup: (g) => groups.includes(g),
+      user: who.user ?? "someone",
+      local: who.local ?? true,
+      active: who.active ?? true,
+    }
     for (const rule of rules) {
       const result = rule(action, subject)
       if (result !== undefined && result !== null) return result
@@ -56,4 +61,36 @@ test("FIDO2 authfile action only for wheel and omarchy-users", () => {
   assert.equal(decide(FIDO2, {}, ["users"]), NO)
   assert.equal(decide(FIDO2, {}, ["omarchy-users"]), null)
   assert.equal(decide(FIDO2, {}, ["wheel"]), null)
+})
+
+const GREETER = { user: "greeter", local: true, active: true }
+const POWER = [
+  "org.freedesktop.login1.suspend",
+  "org.freedesktop.login1.hibernate-multiple-sessions",
+  "org.freedesktop.login1.reboot-multiple-sessions",
+  "org.freedesktop.login1.power-off",
+]
+
+test("the login screen may suspend, reboot and shut down", () => {
+  const decide = loadRules()
+  for (const id of POWER) assert.equal(decide(id, {}, [], GREETER), "yes", id)
+})
+
+test("only the greeter's own local, active session", () => {
+  const decide = loadRules()
+  for (const id of POWER) {
+    assert.equal(decide(id, {}, [], { user: "bob" }), null, id)
+    assert.equal(decide(id, {}, [], { ...GREETER, local: false }), null, id)
+    assert.equal(decide(id, {}, [], { ...GREETER, active: false }), null, id)
+  }
+})
+
+test("the greeter gets nothing else", () => {
+  const decide = loadRules()
+  for (const id of [
+    "org.freedesktop.login1.reboot-ignore-inhibit",
+    "org.freedesktop.login1.lock-sessions",
+    "org.freedesktop.login1.set-reboot-to-firmware-setup",
+    "org.freedesktop.policykit.exec",
+  ]) assert.equal(decide(id, { program: "/usr/bin/bash" }, [], GREETER), null, id)
 })

@@ -16,9 +16,14 @@
     stack, then Omarchy's `omarchy-login`, and `omarchy-mu-login-last`, which
     notes who logged in for the login screen to name next time (SDDM kept
     that itself).
-  - Still to come: the login screen that finds the account by its password
-    (Omarchy's greeter still asks for one person's), and Switch user, since
-    greetd runs one session at a time.
+  - **The login screen finds the account by its password** under greetd too
+    (`greeter/`): Omarchy's own window, with our `greeter.qml` trying the last
+    login first and then everyone else, one greetd session after another, and
+    the power keys F1 to F4 along the bottom, Reboot and Shut down asking first.
+    A polkit rule lets the `greeter` user's local, active session take them, as
+    SDDM did from root. It waits a moment between accounts: a Quickshell before
+    5c4f4c714 takes greetd's answer to a cancel for the next account's success.
+  - Still to come: Switch user, since greetd runs one session at a time.
 
 ## 0.15.2 (2026-11-29)
 
