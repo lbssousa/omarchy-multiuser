@@ -1,0 +1,73 @@
+#!/bin/bash
+# omarchy-multiuser's login screen, as greetd runs it for the greeter user
+# (omarchy-mu-login-select names it in greetd's configuration): Omarchy's own
+# (default/splash/greeter), with the password alone finding the account, and the
+# power keys. $1 is the account to try first, whoever logged in last.
+#
+# Omarchy's window (Splash.qml and the rest of default/splash/ui) is used as it
+# is: a directory of our own in the runtime dir links to it, next to our
+# greeter.qml and the helpers it shares with the SDDM theme, and Quickshell runs
+# that.
+
+splash=${OMU_SPLASH:-/usr/share/omarchy/default/splash}
+here=$(dirname "$(readlink -f "$0")")
+
+# An Omarchy without its own login screen window: its greeter, for $1.
+if [[ ! -f $splash/ui/Splash.qml ]]; then
+  exec "$splash/greeter" "$@"
+fi
+
+user=${1:-}
+if [[ -n $user ]] && ! getent passwd "$user" >/dev/null; then
+  user=""
+fi
+export OMARCHY_GREETER_USER=$user
+
+# Everyone who can log in here, as omu_human_users lists them, tried after $1.
+mapfile -t accounts < <(getent passwd | awk -F: '$3 >= 1000 && $3 < 60000 && $7 !~ /(nologin|false)$/ { print $1 }')
+export OMU_GREETER_ACCOUNTS="${accounts[*]}"
+
+# The power actions logind lets the greeter take (our polkit rule says yes for
+# the greeter's own session), by the ids of Power.js.
+power=()
+for pair in suspend:CanSuspend hibernate:CanHibernate reboot:CanReboot powerOff:CanPowerOff; do
+  answer=$(busctl call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager "${pair#*:}" 2>/dev/null)
+  [[ $answer == 's "yes"' || $answer == 's "challenge"' ]] && power+=("${pair%%:*}")
+done
+export OMU_GREETER_POWER="${power[*]}"
+
+# The machine's language, for the power keys' words (Strings.js).
+locale=$(sed -n 's/^LANG=//p' /etc/locale.conf 2>/dev/null | tail -n 1)
+locale=${locale//\"/}
+export OMU_GREETER_LOCALE=${locale//\'/}
+
+# The layouts the password can be typed in, as Omarchy's greeter exports them.
+while IFS='=' read -r key value; do
+  case $key in
+    XKBLAYOUT | XKBVARIANT) export "OMARCHY_SPLASH_$key=$value" ;;
+  esac
+done < <("$splash/layouts" /etc/vconsole.conf)
+
+# The greeter user has no home of its own to keep caches and state in.
+export XDG_CACHE_HOME=$XDG_RUNTIME_DIR/cache XDG_STATE_HOME=$XDG_RUNTIME_DIR/state XDG_DATA_HOME=$XDG_RUNTIME_DIR/data
+
+# Omarchy's window, our greeter.qml and the shared helpers, copied into one
+# directory made afresh at every start (copies, not links: QML finds a file's
+# neighbours where it was loaded from, and that must be this one).
+ui=$XDG_RUNTIME_DIR/omarchy-mu-greeter
+rm -rf "$ui"
+mkdir -p "$ui"
+for file in "$splash"/ui/*.qml; do
+  case ${file##*/} in
+    greeter.qml | shell.qml) ;;
+    *) cp "$file" "$ui/" ;;
+  esac
+done
+cp "$here/greeter.qml" "$here/Password.js" "$here/Power.js" "$here/Strings.js" "$ui/"
+export OMU_GREETER_QML=$ui/greeter.qml
+
+if [[ -e /run/omarchy-splash-hold/adopt ]]; then
+  export AQ_SPLASH_ADOPT=1
+fi
+
+exec systemd-cat --identifier=omarchy-greeter Hyprland --config "$here/greeter.lua"

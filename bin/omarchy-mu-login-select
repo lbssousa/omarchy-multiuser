@@ -88,7 +88,7 @@ greetd_config() {
   fi
   echo
   echo "[default_session]"
-  echo "command = \"$OMU_SPLASH/greeter${last:+ $last}\""
+  echo "command = \"$OMU_GREETER${last:+ $last}\""
   echo 'user = "greeter"'
   if [[ -n $initial ]]; then
     echo

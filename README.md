@@ -139,6 +139,35 @@ administrators only.
 Full names come from GECOS: `chfn -f "Full Name" <user>`, or
 `omarchy-mu-user-add`, which asks for one. *System › Switch User* shows them.
 
+### Under greetd
+
+Omarchy after 4.6 replaces SDDM with greetd (omacom/omarchy#20404), whose
+login screen asks for one person's password. With greetd, this package:
+
+- **Starts greetd with its own configuration**
+  (`/run/omarchy-multiuser/greetd.toml`, from a `greetd.service` drop-in), which
+  `omarchy-mu-login-select --greetd` writes at every greetd start, instead of
+  Omarchy's `/etc/greetd/config.toml`. Whoever unlocked the disk, as above, gets
+  greetd's `[initial_session]`, opened once a boot without a password. Omarchy's
+  own changes to `/etc/greetd/config.toml` (`omarchy-system-login`, first boot,
+  factory reset) don't apply while this package is installed.
+- **Shows its own login screen** (`greeter/`): Omarchy's window, as it is, with
+  the password alone finding the account, last login first (noted by
+  `omarchy-mu-login-last`), one greetd session after another. The sessions run
+  under `/etc/pam.d/omarchy-mu-login`, with `omarchy-mu-login-match` first, as in
+  SDDM's stack. An empty Enter tries nobody.
+- **Keeps the power keys** along the bottom, by click or F key, with the same
+  confirmation as on SDDM, shown under the field. The greeter runs as the
+  `greeter` user, so a polkit rule lets that user's local, active session
+  suspend, hibernate, reboot and shut down, other people's sessions open or not.
+- Its colors are Omarchy's own login colors (`/var/lib/omarchy/login/colors`),
+  which `omarchy-theme-set` writes for administrators.
+
+Not yet: **Switch user**. greetd runs one session at a time, so the lock
+screen's Switch user button and *System › Switch User* can only reach desktops
+already running there. A person who isn't logged in waits until the desktop on
+the screen logs out.
+
 ## Who can do what
 
 Administrators are the members of `wheel`; everyone else is in

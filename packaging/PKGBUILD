@@ -40,6 +40,10 @@ package() {
   install -Dm644 -t "$pkgdir/$theme" sddm/omarchy-multiuser/{Main.qml,Strings.js,Password.js,Power.js,theme.conf,metadata.desktop}
   install -Dm644 -t "$pkgdir/$theme/fallback" sddm/omarchy-multiuser/fallback/*.png
 
+  local greeter=usr/share/omarchy-multiuser/greeter
+  install -Dm755 -t "$pkgdir/$greeter" greeter/greeter
+  install -Dm644 -t "$pkgdir/$greeter" greeter/greeter.{lua,qml} sddm/omarchy-multiuser/{Password,Power,Strings}.js
+
   local lock=usr/share/omarchy-multiuser/lock-plugin
   install -Dm644 -t "$pkgdir/$lock" shell/lock/*.{json,qml,js}
   install -Dm644 -t "$pkgdir/$lock/i18n" shell/lock/i18n/*.json
