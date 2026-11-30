@@ -13,7 +13,11 @@ post_install() {
   _enable_update_units
   /usr/bin/omarchy-mu-handoff || true
   echo ":: Enable the watchers and the per-login unit (omarchy-setup does this):"
-  echo "   systemctl enable --now omarchy-mu-sddm-guard.path omarchy-mu-sddm-sync.path omarchy-mu-apply-lock.path"
+  if [[ $(readlink /etc/systemd/system/display-manager.service 2>/dev/null) == */greetd.service ]]; then
+    echo "   systemctl enable --now omarchy-mu-apply-lock.path"
+  else
+    echo "   systemctl enable --now omarchy-mu-sddm-guard.path omarchy-mu-sddm-sync.path omarchy-mu-apply-lock.path"
+  fi
   echo "   systemctl --global enable omarchy-mu-login.service"
   echo ":: Add users to the omarchy-users group; the login screen changes the next time it shows."
   _warn_passwords
@@ -89,10 +93,13 @@ pre_remove() {
   rm -f /etc/sddm.conf.d/zzz-omarchy-mu-autologin.conf
   [[ ! -f /etc/pam.d/sddm ]] || sed -i '/\/usr\/bin\/omarchy-mu-login-\(match\|once\)/d' /etc/pam.d/sddm
   rm -f /run/omarchy-multiuser/login-once
+  # greetd's configuration and Switch user's consoles: greetd reads Omarchy's
+  # /etc/greetd/config.toml again from its next start.
+  rm -f /run/omarchy-multiuser/greetd*.toml /run/omarchy-multiuser/switch-tty*.return
 }
 
 post_remove() {
-  echo ":: SDDM goes back to Omarchy's greeter at the next login screen."
+  echo ":: The login screen goes back to Omarchy's own (SDDM's or greetd's) the next time it starts."
   echo ":: Each person's disk key stays on the disk; /etc/omarchy-multiuser/slots says whose is whose."
   echo ":: Autologin stays off; Omarchy's tools turn it back on if you want it."
 }

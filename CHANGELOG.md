@@ -31,6 +31,12 @@
     rule lets people who log in here start that unit, and only start it.
   - **A password whose owner already has a desktop goes back to it**, from
     either login screen, instead of starting a second one; its lock asks again.
+  - **Ready for the switch from SDDM.** `sddm` is no longer a dependency
+    (Omarchy brings whichever login screen it runs); the SDDM guard and
+    color sync do nothing under greetd; the install message and removal
+    follow whichever runs. Omarchy's new Setup > Security > Passwordless
+    Login (a disk key in the boot image) is for administrators: here it opens
+    the login screen, not anyone's desktop, but it is the whole machine's call.
 
 ## 0.15.2 (2026-11-29)
 

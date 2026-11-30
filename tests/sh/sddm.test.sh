@@ -144,4 +144,19 @@ test_guard_reports_wrong_theme() {
   true
 }
 
+# Under greetd SDDM doesn't run: the guard and the sync leave everything as it is.
+test_greetd_leaves_sddm_alone() {
+  setup_themes
+  mkdir -p "$T/etc/systemd/system" "$T/etc/pam.d"
+  ln -s /usr/lib/systemd/system/greetd.service "$T/etc/systemd/system/display-manager.service"
+  printf '[Autologin]\nUser=abutre\n' >"$T/etc/sddm.conf.d/autologin.conf"
+  printf 'auth include system-login\n' >"$T/etc/pam.d/sddm"
+  omarchy-mu-sddm-guard || fail "guard: exit $?"
+  omarchy-mu-sddm-guard --check || fail "check: exit $?"
+  assert_file "$T/etc/sddm.conf.d/autologin.conf"
+  assert_eq "$(cat "$T/etc/pam.d/sddm")" "auth include system-login"
+  omarchy-mu-sddm-sync || fail "sync: exit $?"
+  assert_no_file "$(themes)/omarchy-multiuser/theme.conf.user"
+}
+
 run_tests

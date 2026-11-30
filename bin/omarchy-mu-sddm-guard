@@ -27,6 +27,13 @@ check=false
 [[ ${1:-} == --check ]] && check=true
 problems=0
 
+# Under greetd (Omarchy after 4.6) SDDM no longer runs: nothing here matters, and
+# greetd starts with omarchy-mu-login-select's configuration, not SDDM's or
+# Omarchy's, so there is no automatic login to take away either.
+if [[ $(omu_display_manager) == greetd ]]; then
+  exit 0
+fi
+
 # Before the first auth line, whatever its indentation; only an active line counts.
 login_match="auth        [success=die default=ignore] pam_exec.so quiet expose_authtok /usr/bin/omarchy-mu-login-match"
 pam=$OMU_PAM_DIR/sddm

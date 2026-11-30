@@ -401,7 +401,7 @@ installed, this package steps aside for them:
 
 ## Install
 
-From a checkout, on Omarchy 4.5:
+From a checkout, on Omarchy 4.5 or 4.6 (SDDM):
 
 ```
 just test
@@ -416,6 +416,12 @@ sudo usermod -aG omarchy-users <each non-admin user>
 from a signed release tag (`just omarchy-multiuser`). The greeter takes over
 at the next login screen; sddm is never restarted from under open sessions.
 
+On Omarchy after 4.6 (greetd), the two SDDM watchers have nothing to do: enable
+`omarchy-mu-apply-lock.path` alone. Our greetd configuration and login screen
+take over the next time greetd starts (the next boot); greetd isn't restarted
+either. A machine upgraded from SDDM needs nothing more: Omarchy's migration
+switches it to greetd, and this package works with whichever runs.
+
 The package itself enables `omarchy-mu-update-log.path` and each
 administrator's `omarchy-mu-migrate-record@<admin>.path`.
 
@@ -424,7 +430,9 @@ Try the greeter in a window first: `just greeter`.
 ## Upstream
 
 `upstream/` holds the Omarchy 4.6.0rc1 files the forks start from, and
-`upstream/MAP` pairs them. `just diff-base` is what this project changes;
+`upstream/MAP` pairs them. The greetd side (`greeter/`, from `quattro`'s
+`default/splash/greeter`, `greeter.lua` and `ui/greeter.qml`) joins them once a
+release with greetd is installed; until then, `diff-upstream` couldn't compare it. `just diff-base` is what this project changes;
 `just diff-upstream` is what Omarchy changed since. After each Omarchy upgrade
 a pacman hook warns when one of those files moved.
 

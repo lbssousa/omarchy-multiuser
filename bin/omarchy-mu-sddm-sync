@@ -21,6 +21,10 @@ set -euo pipefail
 # shellcheck source=../lib/omarchy-multiuser/common.sh
 source "$(dirname "$(readlink -f "$0")")/../lib/omarchy-multiuser/common.sh"
 
+# Under greetd our login screen takes Omarchy's own login colors, and SDDM's
+# stock theme is gone.
+[[ $(omu_display_manager) != greetd ]] || exit 0
+
 stock=$OMU_SDDM_THEMES/omarchy
 ours=$OMU_SDDM_THEMES/$OMU_THEME
 conf=$ours/theme.conf.user
