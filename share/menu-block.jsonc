@@ -17,6 +17,10 @@
   "setup.security.sshd": {"when":"omarchy-mu-is-admin"},
   "setup.security.sudoless-docker": {"when":"omarchy-mu-is-admin && omarchy-sudo-docker --configured"},
   "setup.security.passwordless-sudo": {"when":"omarchy-mu-is-admin"},
+  // Omarchy after 4.6: a key for the system disk inside the boot image, so it opens
+  // with nobody typing. Here that opens the login screen, not anyone's desktop
+  // (the key's slot is nobody's), but it is the whole machine's to decide.
+  "setup.security.passwordless-login": {"when":"omarchy-mu-is-admin"},
   "remove.security.sshd": {"when":"omarchy-mu-is-admin && systemctl is-enabled --quiet sshd"},
   "remove.security.sudoless-docker": {"when":"omarchy-mu-is-admin && ! omarchy-sudo-docker --configured"},
   // Data drives only once each person's password is their own key to the system disk.

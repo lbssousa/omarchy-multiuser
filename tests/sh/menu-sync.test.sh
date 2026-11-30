@@ -64,10 +64,17 @@ test_admin_gates_keep_upstream_conditions() {
       if (!pair.some(id => upstream[id])) continue
       for (const id of pair) if (!upstream[id]) delete block[id]
     }
+    // Entries of a release newer than both (the quattro branch of Omarchy), with the
+    // condition they have there; menu-sync leaves them out until they exist.
+    const later = { "setup.security.passwordless-login": undefined }
     let bad = []
     for (const [id, entry] of Object.entries(block)) {
       const m = /^omarchy-mu-is-admin(?: && (.*))?$/.exec(entry.when || "")
       if (!m || entry.label) continue
+      if (!upstream[id] && id in later) {
+        if ((later[id] || undefined) !== m[1]) bad.push(id + ": its later condition is " + JSON.stringify(later[id]))
+        continue
+      }
       if (!upstream[id]) { bad.push(id + ": gone upstream"); continue }
       // The condition of the installed release, or the newer one of the snapshot.
       const wants = [upstream[id].when, snapshot[id] && snapshot[id].when]
