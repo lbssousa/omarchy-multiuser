@@ -28,7 +28,18 @@ OMU_LOGIN_TICKET=${OMU_LOGIN_TICKET:-$OMU_ROOT/run/omarchy-multiuser/login-once}
 OMU_LOGIN_TICKET_TTL=${OMU_LOGIN_TICKET_TTL:-60}
 OMU_BOOT_ID=${OMU_BOOT_ID:-$OMU_ROOT/proc/sys/kernel/random/boot_id}
 OMU_SDDM_THEMES=${OMU_SDDM_THEMES:-$OMU_ROOT/usr/share/sddm/themes}
+# greetd (Omarchy after 4.6): the configuration omarchy-mu-login-select writes at
+# every greetd start, which our greetd.service drop-in runs it with, in place of
+# Omarchy's own /etc/greetd/config.toml (omarchy-system-login's, for one person).
+OMU_GREETD_CONFIG=${OMU_GREETD_CONFIG:-$OMU_ROOT/run/omarchy-multiuser/greetd.toml}
+OMU_GREETD_ETC_CONFIG=${OMU_GREETD_ETC_CONFIG:-$OMU_ROOT/etc/greetd/config.toml}
+# Omarchy's login screen and desktop session, as greetd runs them. They go into
+# greetd's configuration as they are, so they are never under $OMU_ROOT.
+OMU_SPLASH=${OMU_SPLASH:-/usr/share/omarchy/default/splash}
 OMU_STATE_DIR=${OMU_STATE_DIR:-$OMU_ROOT/var/lib/omarchy-multiuser}
+# Who logged in last through greetd (omarchy-mu-login-last), whom the login
+# screen tries first; SDDM kept its own in state.conf.
+OMU_LAST_USER=${OMU_LAST_USER:-$OMU_STATE_DIR/last-user}
 OMU_LOCK_DIR=${OMU_LOCK_DIR:-$OMU_ROOT/run/lock}
 OMU_SUDOERS_DIR=${OMU_SUDOERS_DIR:-$OMU_ROOT/etc/sudoers.d}
 OMU_HOME_DIR=${OMU_HOME_DIR:-$OMU_ROOT/home}

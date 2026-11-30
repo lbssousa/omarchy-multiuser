@@ -637,4 +637,99 @@ test_only_an_auth_step_with_a_real_name_counts() {
   if printf '%s\0' "$BOB" | PAM_TYPE=auth PAM_USER='../owner' omarchy-mu-login-match; then fail "a strange name"; fi
 }
 
+
+# --- omarchy-mu-login-select --greetd ----------------------------------------------
+
+greetd_conf() { echo "$T/run/omarchy-multiuser/greetd.toml"; }
+select_greetd() { omarchy-mu-login-select --greetd --clear && omarchy-mu-login-select --greetd; }
+# greetd opens $1's desktop once, with the login screen behind it naming them.
+assert_greetd_logged_in() {
+  assert_file "$(greetd_conf)"
+  assert_contains "$(greetd_conf)" "[initial_session]"
+  assert_contains "$(greetd_conf)" 'command = "/usr/share/omarchy/default/splash/login-session"'
+  assert_contains "$(greetd_conf)" "user = \"$1\""
+  assert_contains "$(greetd_conf)" "command = \"/usr/share/omarchy/default/splash/greeter $1\""
+  assert_no_file "$(ticket)"
+}
+assert_greetd_login_screen() {
+  assert_file "$(greetd_conf)"
+  assert_not_contains "$(greetd_conf)" "[initial_session]"
+  assert_no_file "$(ticket)"
+}
+
+test_greetd_opens_the_desktop_of_the_slot_that_opened_the_disk() {
+  setup
+  give_bob_a_password
+  record "$UUID" 1
+  select_greetd || fail "select"
+  assert_greetd_logged_in bob
+  assert_eq "$(stat -c %a "$(greetd_conf)")" 644 "config's mode"
+}
+
+test_greetd_uses_the_record_once() {
+  setup
+  give_bob_a_password
+  record "$UUID" 1
+  select_greetd
+  assert_greetd_logged_in bob
+  select_greetd || fail "second start"
+  assert_greetd_login_screen
+}
+
+test_greetd_shows_the_login_screen_when_unsure() {
+  setup
+  give_bob_a_password
+  for bad in "$UUID 9" "other-disk 1" "$UUID x"; do
+    read -r a b <<<"$bad"; record "$a" "$b"
+    select_greetd
+    assert_greetd_login_screen
+  done
+  rm -f "$T/run/omarchy-multiuser/luks-slot"
+  select_greetd
+  assert_greetd_login_screen
+  printf 'user=bob\nuuid=%s\nphase=key\n' "$UUID" >"$T/state/password-journal"
+  record "$UUID" 1
+  select_greetd
+  assert_greetd_login_screen
+}
+
+test_greetd_logs_in_the_one_account_on_an_encrypted_disk() {
+  setup
+  sed -i '/^bob:/d' "$T/etc/passwd"
+  select_greetd
+  assert_greetd_logged_in owner
+}
+
+test_greetd_never_logs_in_on_an_unencrypted_machine() {
+  setup
+  sed -i '/^bob:/d' "$T/etc/passwd"
+  export OMU_SYSTEM_DRIVE=
+  select_greetd
+  assert_greetd_login_screen
+}
+
+test_greetd_clear_drops_an_earlier_automatic_login() {
+  setup
+  give_bob_a_password
+  record "$UUID" 1
+  select_greetd
+  assert_greetd_logged_in bob
+  omarchy-mu-login-select --greetd --clear || fail "clear"
+  assert_greetd_login_screen
+  # The login screen still names whoever logged in last, not the automatic login.
+  echo owner >"$T/state/last-user"
+  omarchy-mu-login-select --greetd --clear
+  assert_contains "$(greetd_conf)" 'command = "/usr/share/omarchy/default/splash/greeter owner"'
+}
+
+test_greetd_leaves_sddms_files_alone() {
+  setup
+  give_bob_a_password
+  printf '[Last]\nUser=owner\n' >"$(state)"
+  record "$UUID" 1
+  select_greetd
+  assert_eq "$(cat "$(state)")" $'[Last]\nUser=owner'
+  assert_no_file "$(old_autologin_file)"
+}
+
 run_tests

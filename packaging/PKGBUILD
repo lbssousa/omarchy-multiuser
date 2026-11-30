@@ -15,7 +15,7 @@ optdepends=('pam-u2f: FIDO2 keys for sudo and polkit'
             'fprintd: fingerprints for sudo, polkit and the lock screen'
             'cryptsetup: each account its own disk key, on encrypted installs')
 checkdepends=(nodejs fakeroot)
-backup=(etc/sddm.conf.d/zz-omarchy-multiuser.conf)
+backup=(etc/sddm.conf.d/zz-omarchy-multiuser.conf etc/pam.d/omarchy-mu-login)
 install=omarchy-multiuser.install
 
 _srcroot() { cd "$startdir/.."; }
@@ -45,6 +45,7 @@ package() {
   install -Dm644 -t "$pkgdir/$lock/i18n" shell/lock/i18n/*.json
 
   install -Dm644 -t "$pkgdir/etc/sddm.conf.d" etc/sddm.conf.d/zz-omarchy-multiuser.conf
+  install -Dm644 -t "$pkgdir/etc/pam.d" etc/pam.d/omarchy-mu-login
   install -Dm644 -t "$pkgdir/etc/mkinitcpio.conf.d" etc/mkinitcpio.conf.d/zz-omarchy-mu-luks-slot.conf
   install -Dm644 -t "$pkgdir/usr/lib/initcpio/install" initcpio/install/omarchy-mu-luks-slot
   install -Dm755 -t "$pkgdir/usr/share/omarchy-multiuser/initcpio" initcpio/cryptsetup
@@ -55,6 +56,7 @@ package() {
   install -Dm644 -t "$pkgdir/usr/lib/tmpfiles.d" tmpfiles.d/omarchy-multiuser.conf
   install -Dm644 -t "$pkgdir/usr/lib/systemd/system" systemd/system/*
   install -Dm644 -t "$pkgdir/usr/lib/systemd/system/sddm.service.d" systemd/sddm.service.d/*.conf
+  install -Dm644 -t "$pkgdir/usr/lib/systemd/system/greetd.service.d" systemd/greetd.service.d/*.conf
   install -Dm644 -t "$pkgdir/usr/lib/systemd/user" systemd/user/*.{service,path}
   install -Dm644 -t "$pkgdir/usr/lib/systemd/user/omarchy-migrate-notify.service.d" \
     systemd/user/omarchy-migrate-notify.service.d/*.conf
