@@ -26,7 +26,12 @@ back=""
 rm -f "$dir/switch-tty$vt.return" "$dir/greetd-tty$vt.toml"
 
 # Someone already went elsewhere (their own desktop, from this login screen).
-[[ $(cat "$OMU_ACTIVE_VT" 2>/dev/null) == "tty$vt" ]] || exit 0
+# logind finishes a switch only once the compositor that held the console lets
+# go of it, so one under way may still show this console for a moment.
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  [[ $(cat "$OMU_ACTIVE_VT" 2>/dev/null) == "tty$vt" ]] || exit 0
+  sleep "${OMU_RETURN_SETTLE:-0.2}"
+done
 
 sessions=$(loginctl list-sessions --json=short 2>/dev/null) || sessions='[]'
 on_seat() {

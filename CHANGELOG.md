@@ -31,6 +31,17 @@
     rule lets people who log in here start that unit, and only start it.
   - **A password whose owner already has a desktop goes back to it**, from
     either login screen, instead of starting a second one; its lock asks again.
+  - **Fixes from trying it in a VM** (`dev/vm/`) on Omarchy's edge channel:
+    the password search no longer stops after the first account (greetd answers
+    the cancel after a failed attempt with an error, which ended the search); a
+    login screen got back after another console was shown takes the keyboard
+    again (Hyprland gave it the screen but not the keys, so only F1 to F4
+    worked); Switch user's login screen closes a minute after its last use, not
+    a minute after opening; going back from it to a desktop already running
+    stays there (it closed before the console had switched, or by quitting,
+    which took the seat back to its own console: it now has its unit stopped,
+    which a polkit rule lets the greeter user do for these units only); and the
+    first greetd login screen after the move from SDDM names SDDM's last user.
   - **Ready for the switch from SDDM.** `sddm` is no longer a dependency
     (Omarchy brings whichever login screen it runs); the SDDM guard and
     color sync do nothing under greetd; the install message and removal

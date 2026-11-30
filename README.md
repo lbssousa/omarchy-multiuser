@@ -170,7 +170,9 @@ login screen asks for one person's password. With greetd, this package:
   local, active session of anyone in `wheel` or `omarchy-users` start that unit,
   on those consoles only, and nothing else. Its login screen is ours in switch
   mode: Escape with nothing typed, or a minute unused, closes it, and greetd and
-  the console with it; then `omarchy-mu-greetd-return` shows the desktop that
+  the console with it. It closes by having that unit stopped (the greeter user
+  may stop those units and nothing else): a greeter quitting on its own while
+  another console is shown takes the seat back to its own; then `omarchy-mu-greetd-return` shows the desktop that
   asked, if the closed console is still the one on screen. A session started
   there keeps the console until it logs out.
 - **A password whose owner already has a desktop goes back to it**, from either

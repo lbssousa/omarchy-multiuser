@@ -38,6 +38,23 @@ test_the_login_screen_names_who_logged_in_last() {
   assert_contains "$(conf)" 'command = "/usr/share/omarchy-multiuser/greeter/greeter bob"'
 }
 
+test_after_sddm_the_login_screen_names_sddms_last_user() {
+  setup
+  mkdir -p "$T/var/lib/sddm"
+  printf '[Last]\n# The last user\nUser = bob\nSession=/usr/share/wayland-sessions/hyprland.desktop\n\n[Other]\nUser=owner\n' >"$T/var/lib/sddm/state.conf"
+  clear_greetd
+  assert_contains "$(conf)" 'command = "/usr/share/omarchy-multiuser/greeter/greeter bob"'
+  # Once someone logs in through greetd, that is who it names.
+  last owner
+  clear_greetd
+  assert_contains "$(conf)" 'command = "/usr/share/omarchy-multiuser/greeter/greeter owner"'
+  # SDDM naming someone who can't log in here names nobody.
+  rm "$T/var/lib/omarchy-multiuser/last-user"
+  printf '[Last]\nUser=greeter\n' >"$T/var/lib/sddm/state.conf"
+  clear_greetd
+  assert_contains "$(conf)" 'command = "/usr/share/omarchy-multiuser/greeter/greeter"'
+}
+
 test_a_last_user_who_cant_log_in_here_is_not_named() {
   setup
   local who
@@ -127,7 +144,7 @@ esac
 STUB
   printf '#!/bin/bash\necho "chvt $*" >>"$T/calls"\n' >"$T/stubs/chvt"
   chmod +x "$T/stubs/loginctl" "$T/stubs/chvt"
-  export OMU_ACTIVE_VT=$T/active-vt
+  export OMU_ACTIVE_VT=$T/active-vt OMU_RETURN_SETTLE=0
 }
 switch_conf() { echo "$T/run/omarchy-multiuser/greetd-tty$1.toml"; }
 return_file() { echo "$T/run/omarchy-multiuser/switch-tty$1.return"; }
@@ -198,6 +215,23 @@ test_closing_finds_another_desktop_when_the_one_that_asked_is_gone() {
   echo '[]' >"$T/sessions"
   omarchy-mu-greetd-return 3
   assert_contains "$T/calls" "chvt 1"
+}
+
+test_closing_waits_for_a_switch_under_way() {
+  setup
+  switch_stubs
+  mkdir -p "$T/run/omarchy-multiuser"
+  echo 4 >"$(return_file 3)"
+  echo tty3 >"$T/active-vt"
+  echo '[{"session":"4","user":"child","seat":"seat0","class":"user","tty":"tty2"}]' >"$T/sessions"
+  # The login screen sent the seat to owner's desktop: the console changes while
+  # this waits.
+  printf '#!/bin/bash
+echo tty1 >"$T/active-vt"
+' >"$T/stubs/sleep"
+  chmod +x "$T/stubs/sleep"
+  omarchy-mu-greetd-return 3
+  assert_eq "$(cat "$T/calls")" "" "took the seat back"
 }
 
 test_closing_leaves_the_screen_alone_once_someone_went_elsewhere() {
