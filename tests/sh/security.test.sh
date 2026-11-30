@@ -10,7 +10,7 @@ source "$(dirname "$0")/lib.sh"
 # shellcheck source=user-stubs.sh
 source "$(dirname "$0")/user-stubs.sh"
 
-HARDENED=(omarchy-mu-user-helper omarchy-mu-login-match omarchy-mu-fido2-authfile omarchy-mu-apply-lock)
+HARDENED=(omarchy-mu-user-helper omarchy-mu-login-match omarchy-mu-login-last omarchy-mu-fido2-authfile omarchy-mu-apply-lock)
 
 setup() {
   user_stubs

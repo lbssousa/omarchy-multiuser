@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased
+
+- **Getting ready for greetd** (Omarchy after 4.6 replaces SDDM with greetd,
+  omacom/omarchy#20404). First step, inert while SDDM is the login screen:
+  - A `greetd.service` drop-in starts greetd with a configuration
+    `omarchy-mu-login-select --greetd` writes at every start
+    (`/run/omarchy-multiuser/greetd.toml`) instead of Omarchy's
+    `/etc/greetd/config.toml`, which names one person. The person whose key
+    slot opened the disk, or the one account, gets greetd's
+    `[initial_session]`: their desktop once a boot, with no one-time pass,
+    since greetd asks no password for it. Anything unsure shows the login screen.
+  - The sessions greetd starts run under our PAM service,
+    `/etc/pam.d/omarchy-mu-login`: `omarchy-mu-login-match` first, as in SDDM's
+    stack, then Omarchy's `omarchy-login`, and `omarchy-mu-login-last`, which
+    notes who logged in for the login screen to name next time (SDDM kept
+    that itself).
+  - Still to come: the login screen that finds the account by its password
+    (Omarchy's greeter still asks for one person's), and Switch user, since
+    greetd runs one session at a time.
+
 ## 0.15.2 (2026-11-29)
 
 - **The lock screen shakes its field on a wrong password**, as Omarchy's own

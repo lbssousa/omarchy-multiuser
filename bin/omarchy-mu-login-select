@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# omarchy:summary=Choose whose desktop SDDM opens at this start
+# omarchy:summary=Choose whose desktop the login screen (SDDM or greetd) opens at this start
 # omarchy:requires-sudo=true
 # omarchy:hidden=true
 #
@@ -21,7 +21,17 @@
 # password, so there even the one account needs its slot on record. Once Omarchy
 # ships its own (omarchy-login-select), this only takes its own drop-in away.
 #
-# Usage: omarchy-mu-login-select [--clear]
+# With greetd (Omarchy after 4.6), the greetd.service drop-in runs it with --greetd
+# instead, before every greetd start, and the same choice goes into the
+# configuration greetd is started with ($OMU_GREETD_CONFIG): --greetd --clear writes
+# it with the login screen alone, first the last person to log in, and must
+# succeed; the second run adds the chosen person as greetd's [initial_session],
+# which greetd opens without asking a password, once a boot, on the login
+# screen's console. greetd runs one session at a time, so that costs nothing a
+# login at the login screen wouldn't. Its sessions run under omarchy-mu-login, our
+# PAM service (omarchy-mu-login-match first, then Omarchy's omarchy-login).
+#
+# Usage: omarchy-mu-login-select [--greetd] [--clear]
 
 set -uo pipefail
 
@@ -33,6 +43,65 @@ source "$(dirname "$(readlink -f "$0")")/../lib/omarchy-multiuser/slots.sh"
 umask 022
 managed=$OMU_SDDM_AUTOLOGIN
 mapfile -t accounts < <(omu_human_users)
+
+greetd=false
+if [[ ${1:-} == --greetd ]]; then
+  greetd=true
+  shift
+fi
+
+username_pattern='^[a-z_][a-z0-9_-]{0,31}$'
+
+# Whether $1 is one of the people who can log in here.
+is_account() {
+  [[ $1 =~ $username_pattern ]] && printf '%s\n' "${accounts[@]}" | grep -qxF -- "$1"
+}
+
+# greetd's configuration: the login screen, for the last person to log in, and
+# with a user in $1, that person's desktop opened once this boot without a
+# password. The console settings are omarchy-system-login's.
+greetd_config() {
+  local initial=${1:-} last=""
+  if [[ -n $initial ]]; then
+    last=$initial
+  elif [[ -f $OMU_LAST_USER ]]; then
+    read -r last <"$OMU_LAST_USER" || true
+  fi
+  is_account "$last" || last=""
+
+  echo "# The login screen and its one automatic login, written by omarchy-mu-login-select"
+  echo "# at every greetd start (omarchy-multiuser); /etc/greetd/config.toml is not read."
+  echo
+  echo "[terminal]"
+  echo "vt = 1"
+  echo "text_mode = false"
+  # greetd won't start with a PAM service that is missing, and ours includes
+  # Omarchy's, which omarchy-settings ships.
+  if [[ -f $OMU_PAM_DIR/omarchy-mu-login && -f $OMU_PAM_DIR/omarchy-login ]]; then
+    echo
+    echo "[general]"
+    echo 'service = "omarchy-mu-login"'
+  elif [[ -f $OMU_PAM_DIR/omarchy-login ]]; then
+    echo
+    echo "[general]"
+    echo 'service = "omarchy-login"'
+  fi
+  echo
+  echo "[default_session]"
+  echo "command = \"$OMU_SPLASH/greeter${last:+ $last}\""
+  echo 'user = "greeter"'
+  if [[ -n $initial ]]; then
+    echo
+    echo "[initial_session]"
+    echo "command = \"$OMU_SPLASH/login-session\""
+    echo "user = \"$initial\""
+  fi
+}
+
+write_greetd_config() {
+  mkdir -p "${OMU_GREETD_CONFIG%/*}" &&
+    greetd_config "$@" | omu_atomic_write "$OMU_GREETD_CONFIG" 644
+}
 
 # SDDM's state.conf with [Last] User= set to $1, everything else as it was.
 with_last_user() {
@@ -66,6 +135,11 @@ set_last_user() {
 
 autologin() {
   local boot
+  if $greetd; then
+    is_account "$1" || return 1
+    write_greetd_config "$1"
+    return
+  fi
   [[ -r $OMU_BOOT_ID ]] && boot=$(<"$OMU_BOOT_ID") || return 1
   [[ -n $boot ]] || return 1
   set_last_user "$1" || return 1
@@ -76,7 +150,23 @@ autologin() {
 # Omarchy's own omarchy-login-select decides once it ships: ours only takes its own
 # drop-in away, which would outrank Omarchy's.
 if omu_upstream_users; then
+  if $greetd; then
+    # greetd starts with our configuration whatever happens: Omarchy's own.
+    [[ ${1:-} != --clear ]] && exit
+    mkdir -p "${OMU_GREETD_CONFIG%/*}" || exit 1
+    if [[ -f $OMU_GREETD_ETC_CONFIG ]]; then
+      omu_atomic_write "$OMU_GREETD_CONFIG" 644 <"$OMU_GREETD_ETC_CONFIG"
+    else
+      write_greetd_config
+    fi
+    exit
+  fi
   [[ ${1:-} != --clear ]] || rm -f "$managed"
+  exit
+fi
+
+if $greetd && [[ ${1:-} == --clear ]]; then
+  write_greetd_config
   exit
 fi
 
