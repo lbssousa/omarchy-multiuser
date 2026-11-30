@@ -38,7 +38,10 @@ PY
 # greet <password> <last user>: one Enter at a greeter offering alice, bob, carol,
 # with carol's password the only one greetd takes. Leaves greetd's log in $T/greetd.
 greet() {
-  local sock=$T/greetd.sock q
+  local sock=$T/greetd.sock q ready=false
+  # Quickshell's IPC sockets live in the runtime dir, which a CI container lacks.
+  export XDG_RUNTIME_DIR=$T/runtime
+  mkdir -p -m 700 "$XDG_RUNTIME_DIR"
   python3 -I "$REPO/tests/greetd/fake-greetd.py" "$sock" carol carol-pw >"$T/greetd" 2>&1 &
   local greetd=$!
   for _ in {1..50}; do [[ -S $sock ]] && break; sleep 0.1; done
@@ -47,7 +50,15 @@ greet() {
   local shell=$!
   # Quickshell files an instance under its display, so the calls look there too.
   q=(env WAYLAND_DISPLAY='' quickshell ipc --path "$ui/greeter.qml" call test)
-  for _ in {1..50}; do "${q[@]}" state >/dev/null 2>&1 && break; sleep 0.1; done
+  for _ in {1..100}; do
+    if "${q[@]}" state >/dev/null 2>&1; then ready=true; break; fi
+    sleep 0.1
+  done
+  if ! $ready; then
+    kill "$shell" "$greetd" 2>/dev/null
+    wait "$shell" "$greetd" 2>/dev/null
+    fail "quickshell never answered: $(sed 's/\x1b\[[0-9;]*m//g' "$T/quickshell" | tail -n 8)"
+  fi
   "${q[@]}" type "$1" >/dev/null 2>&1
   "${q[@]}" enter >/dev/null 2>&1
   # Three accounts, a quarter of a second apart, at most.
