@@ -38,6 +38,13 @@ OMU_GREETD_ETC_CONFIG=${OMU_GREETD_ETC_CONFIG:-$OMU_ROOT/etc/greetd/config.toml}
 OMU_SPLASH=${OMU_SPLASH:-/usr/share/omarchy/default/splash}
 # Our login screen (greeter/), which finds the account by its password.
 OMU_GREETER=${OMU_GREETER:-/usr/share/omarchy-multiuser/greeter/greeter}
+# The display manager systemd starts (display-manager.service links to it).
+OMU_DISPLAY_MANAGER_LINK=${OMU_DISPLAY_MANAGER_LINK:-$OMU_ROOT/etc/systemd/system/display-manager.service}
+# greetd runs one session at a time, so Switch user starts another greetd on a
+# console of its own (omarchy-mu-greetd@<vt>.service), one of these.
+OMU_SWITCH_VTS=${OMU_SWITCH_VTS:-2 3 4 5 6}
+# Which console the kernel shows, for omarchy-mu-greetd-return.
+OMU_ACTIVE_VT=${OMU_ACTIVE_VT:-$OMU_ROOT/sys/class/tty/tty0/active}
 OMU_STATE_DIR=${OMU_STATE_DIR:-$OMU_ROOT/var/lib/omarchy-multiuser}
 # Who logged in last through greetd (omarchy-mu-login-last), whom the login
 # screen tries first; SDDM kept its own in state.conf.
@@ -183,6 +190,38 @@ omu_first_console_free() {
   local sessions
   sessions=$(loginctl list-sessions --json=short 2>/dev/null) || return 1
   jq -e 'all(.[]; .tty != "tty1" or .class == "greeter")' <<<"$sessions" >/dev/null 2>&1
+}
+
+# omu_display_manager — greetd or sddm, the one systemd starts (empty if neither).
+omu_display_manager() {
+  local unit
+  unit=$(readlink "$OMU_DISPLAY_MANAGER_LINK" 2>/dev/null) || return 0
+  unit=${unit##*/}
+  case ${unit%.service} in
+    greetd | sddm) echo "${unit%.service}" ;;
+  esac
+}
+
+# omu_greeter_session — a login screen already running on this seat (a greeter
+# session), to go back to rather than start another.
+omu_greeter_session() {
+  loginctl list-sessions --json=short 2>/dev/null |
+    jq -r 'first(.[] | select(.class == "greeter" and .seat == "seat0") | .session) // empty' 2>/dev/null
+}
+
+# omu_free_vt — the first of $OMU_SWITCH_VTS with no session and no switch login
+# screen of ours on it; fails when every one is taken or the sessions can't be read.
+omu_free_vt() {
+  local sessions vt
+  sessions=$(loginctl list-sessions --json=short 2>/dev/null) || return 1
+  jq -e 'type == "array"' <<<"$sessions" >/dev/null 2>&1 || return 1
+  for vt in $OMU_SWITCH_VTS; do
+    jq -e --arg tty "tty$vt" 'any(.[]; .tty == $tty)' <<<"$sessions" >/dev/null && continue
+    systemctl is-active --quiet "omarchy-mu-greetd@$vt.service" 2>/dev/null && continue
+    echo "$vt"
+    return 0
+  done
+  return 1
 }
 
 # omu_fixed_autologin — /etc/sddm.conf, which outranks every drop-in, names

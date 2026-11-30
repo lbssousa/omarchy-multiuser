@@ -94,3 +94,35 @@ test("the greeter gets nothing else", () => {
     "org.freedesktop.policykit.exec",
   ]) assert.equal(decide(id, { program: "/usr/bin/bash" }, [], GREETER), null, id)
 })
+
+const UNITS = "org.freedesktop.systemd1.manage-units"
+const SWITCH = (unit, verb = "start") => ({ unit, verb })
+const DESKTOP = { user: "bob", local: true, active: true }
+
+test("people who log in here may start Switch user's login screen", () => {
+  const decide = loadRules()
+  for (const vt of [2, 3, 4, 5, 6]) {
+    assert.equal(decide(UNITS, SWITCH(`omarchy-mu-greetd@${vt}.service`), ["omarchy-users"], DESKTOP), "yes", vt)
+    assert.equal(decide(UNITS, SWITCH(`omarchy-mu-greetd@${vt}.service`), ["wheel"], DESKTOP), "yes", vt)
+  }
+})
+
+test("only start, only those consoles, only from a local, active session of theirs", () => {
+  const decide = loadRules()
+  const unit = "omarchy-mu-greetd@3.service"
+  for (const verb of ["stop", "restart", "reload", "kill"])
+    assert.equal(decide(UNITS, SWITCH(unit, verb), ["wheel"], DESKTOP), null, verb)
+  for (const other of [
+    "omarchy-mu-greetd@1.service", "omarchy-mu-greetd@7.service", "omarchy-mu-greetd@3.service.d",
+    "omarchy-mu-greetd@23.service", "greetd.service", "sshd.service", "xomarchy-mu-greetd@3.service",
+  ]) assert.equal(decide(UNITS, SWITCH(other), ["wheel"], DESKTOP), null, other)
+  assert.equal(decide(UNITS, SWITCH(unit), ["users"], DESKTOP), null, "not someone who logs in here")
+  assert.equal(decide(UNITS, SWITCH(unit), ["wheel"], { ...DESKTOP, local: false }), null, "remote")
+  assert.equal(decide(UNITS, SWITCH(unit), ["wheel"], { ...DESKTOP, active: false }), null, "in the background")
+})
+
+test("the login screen may go back to a desktop already running", () => {
+  const decide = loadRules()
+  assert.equal(decide("org.freedesktop.login1.chvt", {}, [], GREETER), "yes")
+  assert.equal(decide("org.freedesktop.login1.chvt", {}, [], { user: "bob" }), null)
+})

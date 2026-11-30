@@ -315,4 +315,54 @@ test_only_an_active_session_blanks() {
   ACTIVE=no omarchy-mu-lock-action session-active || fail "unknown blanks, as before"
 }
 
+# --- Under greetd -------------------------------------------------------------------
+
+# greetd is the display manager; systemctl says whether a switch login screen runs
+# on a console ($UNIT_ACTIVE: the console numbers that have one).
+greetd_setup() {
+  setup
+  mkdir -p "$T/etc/systemd/system"
+  ln -s /usr/lib/systemd/system/greetd.service "$T/etc/systemd/system/display-manager.service"
+  stub systemctl 'if [[ $1 == is-active ]]; then [[ " ${UNIT_ACTIVE:-} " == *" ${3//[!0-9]/} "* ]]; exit; fi'
+}
+desktop_on() { printf '{"session":"%s","user":"ana","seat":"seat0","class":"user","tty":"tty%s"}' "$1" "$2"; }
+
+test_greetd_offers_switching_while_a_console_is_free() {
+  greetd_setup
+  assert_eq "$(SESSIONS="[$(desktop_on 1 1)]" omarchy-mu-lock-action capabilities | jq -c .switchUser)" true
+  all="[$(desktop_on 1 1),$(desktop_on 2 2),$(desktop_on 3 3),$(desktop_on 4 4),$(desktop_on 5 5)]"
+  assert_eq "$(SESSIONS=$all omarchy-mu-lock-action capabilities | jq -c .switchUser)" true
+  assert_eq "$(SESSIONS=$all UNIT_ACTIVE=6 omarchy-mu-lock-action capabilities | jq -c .switchUser)" false
+  # A login screen already up is somewhere to go.
+  with_greeter="[$(desktop_on 1 2),$(desktop_on 2 3),$(desktop_on 3 4),$(desktop_on 4 5),$(desktop_on 5 6),{\"session\":\"c1\",\"user\":\"greeter\",\"seat\":\"seat0\",\"class\":\"greeter\",\"tty\":\"tty1\"}]"
+  assert_eq "$(SESSIONS=$with_greeter omarchy-mu-lock-action capabilities | jq -c .switchUser)" true
+  # Never SDDM's question.
+  assert_not_contains "$calls" CanSwitch
+}
+
+test_greetd_switching_starts_a_login_screen_on_the_first_free_console() {
+  greetd_setup
+  SESSIONS="[$(desktop_on 1 1)]" omarchy-mu-lock-action switchUser || fail "exit $?"
+  assert_contains "$calls" "systemctl start omarchy-mu-greetd@2.service"
+  : >"$calls"
+  SESSIONS="[$(desktop_on 1 1),$(desktop_on 2 2)]" UNIT_ACTIVE=3 omarchy-mu-lock-action switchUser
+  assert_contains "$calls" "systemctl start omarchy-mu-greetd@4.service"
+  assert_not_contains "$calls" SwitchToGreeter
+}
+
+test_greetd_switching_goes_back_to_a_login_screen_already_up() {
+  greetd_setup
+  SESSIONS='[{"session":"c1","user":"greeter","seat":"seat0","class":"greeter","tty":"tty1"}]' omarchy-mu-lock-action switchUser
+  assert_contains "$calls" "loginctl activate c1"
+  assert_not_contains "$calls" "systemctl start"
+}
+
+test_greetd_switching_with_every_console_taken_starts_nothing() {
+  greetd_setup
+  all="[$(desktop_on 1 1),$(desktop_on 2 2),$(desktop_on 3 3),$(desktop_on 4 4),$(desktop_on 5 5),$(desktop_on 6 6)]"
+  if SESSIONS=$all omarchy-mu-lock-action switchUser; then fail "switched"; fi
+  assert_not_contains "$calls" "systemctl start"
+  assert_not_contains "$calls" SwitchToGreeter
+}
+
 run_tests

@@ -1,0 +1,25 @@
+# omarchy-multiuser: Switch user's login screen on console %i, under greetd, which
+# runs one session at a time. The lock screen (omarchy-mu-lock-action switchUser)
+# and System > Switch User start it on a free console (omu_free_vt); our polkit
+# rule lets a local, active session start it and nothing else. It stops when its
+# login screen closes unused (greetd exits when its greeter does), or after the
+# session it started ends and the login screen that follows closes too, and then
+# goes back to the desktop that asked.
+[Unit]
+Description=Login screen on tty%i for switching users (omarchy-multiuser)
+Conflicts=getty@tty%i.service autovt@tty%i.service kmsconvt@tty%i.service
+After=systemd-user-sessions.service getty@tty%i.service autovt@tty%i.service kmsconvt@tty%i.service
+
+[Service]
+Type=simple
+ExecStartPre=/usr/bin/omarchy-mu-login-select --greetd-switch %i
+ExecStart=/usr/bin/greetd --config /run/omarchy-multiuser/greetd-tty%i.toml
+ExecStopPost=-/usr/bin/omarchy-mu-greetd-return %i
+# greetd exits 1 when its greeter closes without starting a session: here that is
+# the login screen closing unused, not a failure.
+SuccessExitStatus=1
+IgnoreSIGPIPE=no
+SendSIGHUP=yes
+TimeoutStopSec=30s
+KeyringMode=shared
+Restart=no

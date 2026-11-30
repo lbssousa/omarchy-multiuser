@@ -163,10 +163,20 @@ login screen asks for one person's password. With greetd, this package:
 - Its colors are Omarchy's own login colors (`/var/lib/omarchy/login/colors`),
   which `omarchy-theme-set` writes for administrators.
 
-Not yet: **Switch user**. greetd runs one session at a time, so the lock
-screen's Switch user button and *System › Switch User* can only reach desktops
-already running there. A person who isn't logged in waits until the desktop on
-the screen logs out.
+- **Switch user** gets a console of its own. greetd runs one session at a time,
+  so the lock screen's Switch user and *System › Switch User* start another
+  greetd, `omarchy-mu-greetd@<vt>.service`, on the first of ttys 2 to 6 with
+  nobody on it (or go back to a login screen already up). A polkit rule lets a
+  local, active session of anyone in `wheel` or `omarchy-users` start that unit,
+  on those consoles only, and nothing else. Its login screen is ours in switch
+  mode: Escape with nothing typed, or a minute unused, closes it, and greetd and
+  the console with it; then `omarchy-mu-greetd-return` shows the desktop that
+  asked, if the closed console is still the one on screen. A session started
+  there keeps the console until it logs out.
+- **A password whose owner already has a desktop goes back to it**, from either
+  login screen, rather than start a second one for the same person. That desktop's
+  lock then asks for the password again: the login screen runs as the `greeter`
+  user, which can't unlock someone else's session, unlike SDDM.
 
 ## Who can do what
 

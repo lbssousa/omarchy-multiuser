@@ -1,5 +1,6 @@
 #!/bin/bash
 # shellcheck disable=SC2031  # $T is set by run_tests in the subshell each test runs in
+# shellcheck disable=SC2016  # the stubs' code runs in the stubs, not in this shell
 # The login screen under greetd (Omarchy after 4.6): the configuration
 # omarchy-mu-login-select writes at every greetd start, apart from the automatic
 # login (slots.test.sh), and omarchy-mu-login-last, which notes who logged in.
@@ -67,8 +68,9 @@ test_the_pam_service_is_ours_only_with_omarchys_beside_it() {
 
 test_omarchys_own_users_keep_omarchys_configuration() {
   setup
+  mkdir -p "$T/usr/bin"
   for cmd in omarchy-user-helper omarchy-login-select; do
-    printf '#!/bin/sh\n' >"$T/usr/bin/$cmd" 2>/dev/null || { mkdir -p "$T/usr/bin"; printf '#!/bin/sh\n' >"$T/usr/bin/$cmd"; }
+    printf '#!/bin/sh\n' >"$T/usr/bin/$cmd"
     chmod +x "$T/usr/bin/$cmd"
   done
   mkdir -p "$T/etc/greetd"
@@ -108,6 +110,107 @@ test_nothing_stops_a_login() {
   rm -rf "$T/var/lib/omarchy-multiuser"
   : >"$T/var/lib/omarchy-multiuser"
   login_last bob || fail "a login failed on an unwritable state directory"
+}
+
+# --- Switch user's login screen: --greetd-switch and omarchy-mu-greetd-return -------
+
+# logind as a stub: $T/sessions lists, show-seat says $ACTIVE_SESSION, and
+# activate is noted; chvt too. The kernel shows $T/active-vt.
+switch_stubs() {
+  cat >"$T/stubs/loginctl" <<'STUB'
+#!/bin/bash
+case $1 in
+  list-sessions) cat "$T/sessions" 2>/dev/null || echo '[]' ;;
+  show-seat) echo "${ACTIVE_SESSION:-}" ;;
+  *) echo "loginctl $*" >>"$T/calls"; exit "${ACTIVATE_STATUS:-0}" ;;
+esac
+STUB
+  printf '#!/bin/bash\necho "chvt $*" >>"$T/calls"\n' >"$T/stubs/chvt"
+  chmod +x "$T/stubs/loginctl" "$T/stubs/chvt"
+  export OMU_ACTIVE_VT=$T/active-vt
+}
+switch_conf() { echo "$T/run/omarchy-multiuser/greetd-tty$1.toml"; }
+return_file() { echo "$T/run/omarchy-multiuser/switch-tty$1.return"; }
+
+test_switch_users_login_screen_gets_a_console_of_its_own() {
+  setup
+  switch_stubs
+  : >"$T/etc/pam.d/omarchy-login"; : >"$T/etc/pam.d/omarchy-mu-login"
+  last bob
+  ACTIVE_SESSION=4 omarchy-mu-login-select --greetd-switch 3 || fail "exit $?"
+  local conf; conf=$(switch_conf 3)
+  assert_contains "$conf" "vt = 3"
+  assert_contains "$conf" "switch = true"
+  assert_contains "$conf" "runfile = \"$T/run/omarchy-multiuser/greetd-tty3.run\""
+  assert_contains "$conf" 'service = "omarchy-mu-login"'
+  assert_contains "$conf" 'command = "/usr/share/omarchy-multiuser/greeter/greeter --switch bob"'
+  assert_contains "$conf" 'user = "greeter"'
+  assert_not_contains "$conf" "initial_session"
+  assert_not_contains "$conf" "text_mode"
+  assert_eq "$(cat "$(return_file 3)")" 4
+  # The first console's configuration is not touched.
+  assert_no_file "$(conf)"
+}
+
+test_switch_takes_only_the_consoles_kept_for_it() {
+  setup
+  switch_stubs
+  local vt
+  for vt in 1 7 0 "" 3x "3 4" ../3; do
+    if omarchy-mu-login-select --greetd-switch "$vt" 2>/dev/null; then fail "took console [$vt]"; fi
+  done
+  [[ -z $(ls "$T/run/omarchy-multiuser" 2>/dev/null) ]] || fail "wrote something"
+}
+
+test_switch_writes_down_no_strange_session_to_go_back_to() {
+  setup
+  switch_stubs
+  mkdir -p "$T/run/omarchy-multiuser"
+  echo old >"$(return_file 3)"
+  ACTIVE_SESSION='4; rm -rf /' omarchy-mu-login-select --greetd-switch 3
+  assert_no_file "$(return_file 3)"
+}
+
+test_closing_goes_back_to_the_desktop_that_asked() {
+  setup
+  switch_stubs
+  mkdir -p "$T/run/omarchy-multiuser"
+  echo 4 >"$(return_file 3)"; : >"$(switch_conf 3)"
+  echo tty3 >"$T/active-vt"
+  echo '[{"session":"4","user":"owner","seat":"seat0","class":"user","tty":"tty1"},{"session":"9","user":"bob","seat":"seat0","class":"user","tty":"tty2"}]' >"$T/sessions"
+  omarchy-mu-greetd-return 3 || fail "exit $?"
+  assert_contains "$T/calls" "loginctl activate 4"
+  assert_not_contains "$T/calls" chvt
+  assert_no_file "$(return_file 3)"
+  assert_no_file "$(switch_conf 3)"
+}
+
+test_closing_finds_another_desktop_when_the_one_that_asked_is_gone() {
+  setup
+  switch_stubs
+  mkdir -p "$T/run/omarchy-multiuser"
+  echo 4 >"$(return_file 3)"
+  echo tty3 >"$T/active-vt"
+  echo '[{"session":"8","user":"bob","seat":"seat0","class":"user","tty":"tty3"},{"session":"9","user":"bob","seat":"seat0","class":"user","tty":"tty2"}]' >"$T/sessions"
+  omarchy-mu-greetd-return 3
+  assert_contains "$T/calls" "loginctl activate 9"
+  : >"$T/calls"
+  echo '[]' >"$T/sessions"
+  omarchy-mu-greetd-return 3
+  assert_contains "$T/calls" "chvt 1"
+}
+
+test_closing_leaves_the_screen_alone_once_someone_went_elsewhere() {
+  setup
+  switch_stubs
+  mkdir -p "$T/run/omarchy-multiuser"
+  echo 4 >"$(return_file 3)"
+  echo tty2 >"$T/active-vt"
+  echo '[{"session":"4","user":"owner","seat":"seat0","class":"user","tty":"tty1"}]' >"$T/sessions"
+  omarchy-mu-greetd-return 3
+  assert_eq "$(cat "$T/calls")" ""
+  assert_no_file "$(return_file 3)"
+  if omarchy-mu-greetd-return 1; then fail "took console 1"; fi
 }
 
 run_tests

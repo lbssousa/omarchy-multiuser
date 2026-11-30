@@ -27,6 +27,7 @@ s = s[:cut] + """  IpcHandler {
     target: "test"
     function type(t: string): void { root.password.append(t) }
     function enter(): void { root.submit() }
+    function esc(): void { root.dismiss() }
     function state(): string { return root.phase + " failed=" + root.password.failed }
   }
 }
@@ -35,8 +36,24 @@ open(sys.argv[2], "w").write(s)
 PY
 }
 
-# greet <password> <last user>: one Enter at a greeter offering alice, bob, carol,
-# with carol's password the only one greetd takes. Leaves greetd's log in $T/greetd.
+# logind, for the greeter's look at the desktops already running: $SESSIONS, and
+# each activate noted in $T/activated.
+stub_loginctl() {
+  mkdir -p "$T/stubs"
+  cat >"$T/stubs/loginctl" <<'STUB'
+#!/bin/bash
+case $1 in
+  list-sessions) echo "${SESSIONS:-[]}" ;;
+  activate) echo "$2" >>"$T/activated" ;;
+esac
+STUB
+  chmod +x "$T/stubs/loginctl"
+  export PATH=$T/stubs:$PATH
+}
+
+# greet <password> <last user> [keys...]: one Enter (or the keys given: type:<text>,
+# enter, esc) at a greeter offering alice, bob, carol, with carol's password the
+# only one greetd takes. Leaves greetd's log in $T/greetd.
 greet() {
   local sock=$T/greetd.sock q ready=false
   # Quickshell's IPC sockets live in the runtime dir, which a CI container lacks.
@@ -59,8 +76,19 @@ greet() {
     wait "$shell" "$greetd" 2>/dev/null
     fail "quickshell never answered: $(sed 's/\x1b\[[0-9;]*m//g' "$T/quickshell" | tail -n 8)"
   fi
-  "${q[@]}" type "$1" >/dev/null 2>&1
-  "${q[@]}" enter >/dev/null 2>&1
+  if (( $# > 2 )); then
+    local key
+    for key in "${@:3}"; do
+      case $key in
+        type:*) "${q[@]}" type "${key#type:}" >/dev/null 2>&1 ;;
+        *) "${q[@]}" "$key" >/dev/null 2>&1 ;;
+      esac
+      sleep 0.3
+    done
+  else
+    "${q[@]}" type "$1" >/dev/null 2>&1
+    "${q[@]}" enter >/dev/null 2>&1
+  fi
   # Three accounts, a quarter of a second apart, at most.
   sleep 2
   "${q[@]}" state >"$T/state" 2>/dev/null || echo exited >"$T/state"
@@ -103,6 +131,46 @@ test_an_empty_enter_tries_nobody() {
   greet "" bob
   assert_eq "$(sessions)" ""
   assert_eq "$(cat "$T/state")" "password failed=false"
+}
+
+CAROL_AT_HER_DESKTOP='[{"session":"7","user":"carol","seat":"seat0","class":"user","tty":"tty3"},{"session":"8","user":"carol","seat":null,"class":"manager","tty":null}]'
+
+test_a_password_whose_desktop_runs_goes_back_to_it() {
+  setup
+  stub_loginctl
+  SESSIONS=$CAROL_AT_HER_DESKTOP greet carol-pw bob
+  assert_eq "$(cat "$T/activated" 2>/dev/null)" 7
+  assert_not_contains "$T/greetd" "REQ start_session"
+  assert_eq "$(tail -n 1 "$T/greetd")" "REQ cancel_session "
+  # The first console's login screen stays for the next person.
+  assert_eq "$(cat "$T/state")" "password failed=false"
+}
+
+test_a_desktop_elsewhere_or_someone_elses_is_no_reason_to_go_back() {
+  setup
+  stub_loginctl
+  SESSIONS='[{"session":"7","user":"bob","seat":"seat0","class":"user","tty":"tty3"},{"session":"9","user":"carol","seat":null,"class":"manager","tty":null}]' \
+    greet carol-pw bob
+  assert_no_file "$T/activated"
+  assert_contains "$T/greetd" "START carol"
+}
+
+test_switch_users_login_screen_closes_after_going_back() {
+  setup
+  stub_loginctl
+  SESSIONS=$CAROL_AT_HER_DESKTOP OMU_GREETER_SWITCH=1 greet carol-pw bob
+  assert_eq "$(cat "$T/activated" 2>/dev/null)" 7
+  assert_eq "$(cat "$T/state")" exited
+}
+
+test_escape_closes_switch_users_login_screen_only_when_empty() {
+  setup
+  OMU_GREETER_SWITCH=1 greet "" bob type:abc esc
+  assert_eq "$(cat "$T/state")" "password failed=false" "Escape with text clears it"
+  OMU_GREETER_SWITCH=1 greet "" bob esc
+  assert_eq "$(cat "$T/state")" exited
+  greet "" bob esc
+  assert_eq "$(cat "$T/state")" "password failed=false" "the first console's stays"
 }
 
 run_tests
