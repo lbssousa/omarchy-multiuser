@@ -62,7 +62,7 @@ greet() {
   python3 -I "$REPO/tests/greetd/fake-greetd.py" "$sock" carol carol-pw >"$T/greetd" 2>&1 &
   local greetd=$!
   for _ in {1..50}; do [[ -S $sock ]] && break; sleep 0.1; done
-  XDG_SESSION_ID= XDG_VTNR=${XDG_VTNR_FOR_TEST:-} GREETD_SOCK=$sock OMARCHY_GREETER_USER=$2 OMU_GREETER_ACCOUNTS="alice bob carol" \
+  XDG_SESSION_ID='' XDG_VTNR=${XDG_VTNR_FOR_TEST:-} GREETD_SOCK=$sock OMARCHY_GREETER_USER=$2 OMU_GREETER_ACCOUNTS="alice bob carol" \
     QT_QPA_PLATFORM=offscreen WAYLAND_DISPLAY='' quickshell --path "$ui/greeter.qml" >"$T/quickshell" 2>&1 &
   local shell=$!
   # Quickshell files an instance under its display, so the calls look there too.
