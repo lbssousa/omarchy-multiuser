@@ -425,7 +425,9 @@ switches it to greetd, and this package works with whichever runs.
 The package itself enables `omarchy-mu-update-log.path` and each
 administrator's `omarchy-mu-migrate-record@<admin>.path`.
 
-Try the greeter in a window first: `just greeter`.
+Try the greeter in a window first: `just greeter`. To try the whole thing (the disk
+prompt, SDDM, greetd, Switch user) on a real Omarchy without touching yours,
+[dev/vm/](dev/vm/README.md) has a VM and a checklist.
 
 ## Upstream
 
