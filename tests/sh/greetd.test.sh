@@ -1,5 +1,6 @@
 #!/bin/bash
 # shellcheck disable=SC2031  # $T is set by run_tests in the subshell each test runs in
+# shellcheck disable=SC2016  # the stubs' code runs in the stubs, not in this shell
 # The login screen under greetd (Omarchy after 4.6): the configuration
 # omarchy-mu-login-select writes at every greetd start, apart from the automatic
 # login (slots.test.sh), and omarchy-mu-login-last, which notes who logged in.
