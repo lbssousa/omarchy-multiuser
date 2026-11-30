@@ -1,53 +1,50 @@
 # Changelog
 
-## Unreleased
+## 0.16.0 (2026-11-30)
 
-- **Getting ready for greetd** (Omarchy after 4.6 replaces SDDM with greetd,
-  omacom/omarchy#20404). First step, inert while SDDM is the login screen:
-  - A `greetd.service` drop-in starts greetd with a configuration
-    `omarchy-mu-login-select --greetd` writes at every start
-    (`/run/omarchy-multiuser/greetd.toml`) instead of Omarchy's
-    `/etc/greetd/config.toml`, which names one person. The person whose key
-    slot opened the disk, or the one account, gets greetd's
-    `[initial_session]`: their desktop once a boot, with no one-time pass,
-    since greetd asks no password for it. Anything unsure shows the login screen.
-  - The sessions greetd starts run under our PAM service,
-    `/etc/pam.d/omarchy-mu-login`: `omarchy-mu-login-match` first, as in SDDM's
-    stack, then Omarchy's `omarchy-login`, and `omarchy-mu-login-last`, which
-    notes who logged in for the login screen to name next time (SDDM kept
-    that itself).
-  - **The login screen finds the account by its password** under greetd too
-    (`greeter/`): Omarchy's own window, with our `greeter.qml` trying the last
-    login first and then everyone else, one greetd session after another, and
-    the power keys F1 to F4 along the bottom, Reboot and Shut down asking first.
-    A polkit rule lets the `greeter` user's local, active session take them, as
-    SDDM did from root. It waits a moment between accounts: a Quickshell before
-    5c4f4c714 takes greetd's answer to a cancel for the next account's success.
-  - **Switch user under greetd**, which runs one session at a time: the lock
-    screen and System > Switch User start another greetd on a console of its
-    own (`omarchy-mu-greetd@<vt>.service`, ttys 2 to 6, the first with nobody
-    on it), whose login screen closes on Escape or after a minute unused and
-    goes back to the desktop that asked (`omarchy-mu-greetd-return`). A polkit
-    rule lets people who log in here start that unit, and only start it.
+- **greetd.** Omarchy after 4.6 replaces SDDM with greetd and Plymouth with its
+  own boot splash (omacom/omarchy#20404), and its migration switches machines
+  over. This release works with either login screen, so nothing changes on 4.6,
+  and on greetd it keeps everything the SDDM side does. Tried on a VM moved from
+  4.6 to Omarchy's edge channel (`dev/vm/`, new).
+  - **Whoever unlocked the disk is logged in.** A `greetd.service` drop-in
+    starts greetd with the configuration `omarchy-mu-login-select --greetd`
+    writes at every start (`/run/omarchy-multiuser/greetd.toml`), instead of
+    Omarchy's `/etc/greetd/config.toml`, which names one person. The owner of
+    the key slot that opened the disk, or the one account, gets greetd's
+    `[initial_session]`, once a boot; anything unsure shows the login screen.
+    The slot is still recorded under the splash, whose prompt runs the same
+    `cryptsetup`. Omarchy's own edits to `/etc/greetd/config.toml` don't apply
+    while this package is installed.
+  - **The login screen finds the account by its password** (`greeter/`):
+    Omarchy's own window, with our `greeter.qml` trying the last person to log
+    in first (`omarchy-mu-login-last`; SDDM's last user until then), then
+    everyone else, one greetd session after another. greetd's sessions run
+    under `/etc/pam.d/omarchy-mu-login`, with `omarchy-mu-login-match` first,
+    as in SDDM's stack. An empty Enter tries nobody. The power keys F1 to F4
+    are along the bottom, Reboot and Shut down asking first; a polkit rule lets
+    the `greeter` user's local, active session take them, as SDDM did from root.
+    A login screen got back after another console was shown takes the keyboard
+    again.
+  - **Switch user** gets a console of its own, since greetd runs one session at
+    a time: the lock screen and *System › Switch User* start another greetd,
+    `omarchy-mu-greetd@<vt>.service`, on the first of ttys 2 to 6 with nobody
+    on it. Its login screen closes on Escape or after a minute unused, by having
+    its unit stopped, and `omarchy-mu-greetd-return` shows the desktop that
+    asked. polkit lets people who log in here start those units, and the
+    greeter user stop them, and nothing else.
   - **A password whose owner already has a desktop goes back to it**, from
-    either login screen, instead of starting a second one; its lock asks again.
-  - **Fixes from trying it in a VM** (`dev/vm/`) on Omarchy's edge channel:
-    the password search no longer stops after the first account (greetd answers
-    the cancel after a failed attempt with an error, which ended the search); a
-    login screen got back after another console was shown takes the keyboard
-    again (Hyprland gave it the screen but not the keys, so only F1 to F4
-    worked); Switch user's login screen closes a minute after its last use, not
-    a minute after opening; going back from it to a desktop already running
-    stays there (it closed before the console had switched, or by quitting,
-    which took the seat back to its own console: it now has its unit stopped,
-    which a polkit rule lets the greeter user do for these units only); and the
-    first greetd login screen after the move from SDDM names SDDM's last user.
-  - **Ready for the switch from SDDM.** `sddm` is no longer a dependency
-    (Omarchy brings whichever login screen it runs); the SDDM guard and
-    color sync do nothing under greetd; the install message and removal
-    follow whichever runs. Omarchy's new Setup > Security > Passwordless
-    Login (a disk key in the boot image) is for administrators: here it opens
-    the login screen, not anyone's desktop, but it is the whole machine's call.
+    either login screen, instead of starting a second one; its lock asks for
+    the password again (the greeter user can't unlock someone else's session).
+  - **SDDM is no longer a dependency** (Omarchy brings the login screen it
+    runs); the SDDM guard and color sync do nothing under greetd; installing
+    and removing follow whichever runs.
+- **Setup › Security › Passwordless Login** (Omarchy after 4.6) is for
+  administrators. Its disk key opens the login screen here, not anyone's
+  desktop, but it is the whole machine's call.
+- Works around Quickshell before 5c4f4c714, which takes greetd's answer to a
+  cancel for the next session's, and greetd answering a cancel after a failed
+  attempt with an error.
 
 ## 0.15.2 (2026-11-29)
 
