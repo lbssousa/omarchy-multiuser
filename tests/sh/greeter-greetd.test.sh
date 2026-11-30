@@ -41,7 +41,7 @@ greet() {
   local sock=$T/greetd.sock q ready=false
   # Quickshell's IPC sockets live in the runtime dir, which a CI container lacks.
   export XDG_RUNTIME_DIR=$T/runtime
-  mkdir -p -m 700 "$XDG_RUNTIME_DIR"
+  mkdir -p "$XDG_RUNTIME_DIR" && chmod 700 "$XDG_RUNTIME_DIR"
   python3 -I "$REPO/tests/greetd/fake-greetd.py" "$sock" carol carol-pw >"$T/greetd" 2>&1 &
   local greetd=$!
   for _ in {1..50}; do [[ -S $sock ]] && break; sleep 0.1; done
