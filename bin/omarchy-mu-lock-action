@@ -12,6 +12,7 @@
 #   wait-active      exits 0 once this session is in the foreground and has had
 #                    a moment to settle, 1 if it isn't within 5 seconds
 #   switchUser       the login screen; this session stays locked behind it
+#                    (under greetd, on a console of its own when none is up)
 #   suspend | reboot | powerOff
 
 set -uo pipefail
@@ -28,17 +29,15 @@ logind_can() {
     org.freedesktop.login1.Manager "$1" 2>/dev/null | jq -r '.data[0]' 2>/dev/null) == yes ]]
 }
 
+# greetd runs one session at a time: a login screen already up, or a console free
+# for another greetd (omarchy-mu-greetd@<vt>.service). SDDM says itself.
 can_switch() {
+  if [[ $(omu_display_manager) == greetd ]]; then
+    [[ -n $(omu_greeter_session) ]] || omu_free_vt >/dev/null
+    return
+  fi
   [[ $(busctl get-property org.freedesktop.DisplayManager "$seat" \
     org.freedesktop.DisplayManager.Seat CanSwitch 2>/dev/null) == "b true" ]] && omu_first_console_free
-}
-
-# The greeter already running, left by coming straight back to this session.
-# SDDM 0.21 would start a second one on its console, and that one fails with
-# nothing left on the screen.
-greeter_session() {
-  loginctl list-sessions --json=short 2>/dev/null |
-    jq -r 'first(.[] | select(.class == "greeter" and .seat == "seat0") | .session) // empty' 2>/dev/null
 }
 
 # The same conditions as the suspend entry in Omarchy's system menu.
@@ -83,9 +82,17 @@ wait-active)
   exit 1
   ;;
 switchUser)
-  greeter=$(greeter_session)
+  # The login screen already running, left by coming straight back to this
+  # session: SDDM 0.21 would start a second one on its console, and that one
+  # fails with nothing left on the screen; greetd would hold one more console.
+  greeter=$(omu_greeter_session)
   if [[ -n $greeter ]] && loginctl activate "$greeter" 2>/dev/null; then
     exit 0
+  fi
+  if [[ $(omu_display_manager) == greetd ]]; then
+    vt=$(omu_free_vt) || exit 1
+    # Our polkit rule lets a local, active session start it, nothing else.
+    exec systemctl start "omarchy-mu-greetd@$vt.service"
   fi
   busctl call org.freedesktop.DisplayManager "$seat" \
     org.freedesktop.DisplayManager.Seat SwitchToGreeter

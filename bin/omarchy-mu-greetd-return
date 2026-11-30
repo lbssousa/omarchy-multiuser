@@ -1,0 +1,44 @@
+#!/bin/bash
+
+# omarchy:summary=Go back to the desktop that asked for Switch user's login screen, once it closes
+# omarchy:hidden=true
+#
+# Runs as root when omarchy-mu-greetd@<vt>.service stops (ExecStopPost): its
+# login screen closed unused, or the session it started ended and so did the
+# login screen after it. If the console it held is still the one on screen, the
+# screen would stay blank: this shows the desktop that asked for it
+# (omarchy-mu-login-select --greetd-switch wrote it down), or, if that one is
+# gone, another desktop on this seat, or the first console's login screen.
+#
+# Usage: omarchy-mu-greetd-return <vt>
+
+set -uo pipefail
+
+# shellcheck source=../lib/omarchy-multiuser/common.sh
+source "$(dirname "$(readlink -f "$0")")/../lib/omarchy-multiuser/common.sh"
+
+vt=${1:-}
+[[ $vt =~ ^[0-9]+$ && " $OMU_SWITCH_VTS " == *" $vt "* ]] || exit 1
+
+dir=${OMU_GREETD_CONFIG%/*}
+back=""
+[[ ! -f $dir/switch-tty$vt.return ]] || read -r back <"$dir/switch-tty$vt.return" || true
+rm -f "$dir/switch-tty$vt.return" "$dir/greetd-tty$vt.toml"
+
+# Someone already went elsewhere (their own desktop, from this login screen).
+[[ $(cat "$OMU_ACTIVE_VT" 2>/dev/null) == "tty$vt" ]] || exit 0
+
+sessions=$(loginctl list-sessions --json=short 2>/dev/null) || sessions='[]'
+on_seat() {
+  jq -r --arg s "$1" 'any(.[]; .session == $s and .seat == "seat0")' <<<"$sessions" 2>/dev/null
+}
+
+if [[ $back =~ ^[A-Za-z0-9]+$ && $(on_seat "$back") == true ]] && loginctl activate "$back" 2>/dev/null; then
+  exit 0
+fi
+other=$(jq -r --arg tty "tty$vt" \
+  'first(.[] | select(.seat == "seat0" and .class == "user" and .tty != $tty) | .session) // empty' <<<"$sessions" 2>/dev/null)
+if [[ -n $other ]] && loginctl activate "$other" 2>/dev/null; then
+  exit 0
+fi
+chvt 1

@@ -24,6 +24,7 @@ setup() {
   cp "$REPO/greeter/greeter" "$REPO/greeter/greeter.lua" "$REPO/greeter/greeter.qml" "$T/share/greeter/"
   cp "$REPO"/sddm/omarchy-multiuser/{Password,Power,Strings}.js "$T/share/greeter/"
   export XDG_RUNTIME_DIR=$T/runtime
+  unset XDG_VTNR
   # Hyprland notes what it was given; systemd-cat just runs it.
   printf '#!/bin/bash\nshift\nexec "$@"\n' >"$T/stubs/systemd-cat"
   cat >"$T/stubs/Hyprland" <<'STUB'
@@ -54,7 +55,7 @@ test_it_hands_the_accounts_and_power_keys_on() {
   assert_contains "$T/exec" "OMARCHY_GREETER_USER=bob"
   assert_contains "$T/exec" "OMU_GREETER_ACCOUNTS=owner bob"
   assert_contains "$T/exec" "OMU_GREETER_POWER=suspend reboot powerOff"
-  assert_contains "$T/exec" "OMU_GREETER_QML=$T/runtime/omarchy-mu-greeter/greeter.qml"
+  assert_contains "$T/exec" "OMU_GREETER_QML=$T/runtime/omarchy-mu-greeter-1/greeter.qml"
   assert_contains "$T/exec" "OMARCHY_SPLASH_XKBLAYOUT=us,br"
 }
 
@@ -67,9 +68,9 @@ test_an_account_that_is_gone_is_not_named() {
 
 test_the_qml_runs_from_copies_of_omarchys_window_and_ours() {
   setup
-  mkdir -p "$T/runtime/omarchy-mu-greeter"; : >"$T/runtime/omarchy-mu-greeter/stale.qml"
+  mkdir -p "$T/runtime/omarchy-mu-greeter-1"; : >"$T/runtime/omarchy-mu-greeter-1/stale.qml"
   greet owner
-  local ui=$T/runtime/omarchy-mu-greeter
+  local ui=$T/runtime/omarchy-mu-greeter-1
   for f in Splash.qml Password.qml Layouts.qml Logo.qml Password.js Power.js Strings.js; do
     assert_file "$ui/$f"
     [[ ! -L $ui/$f ]] || fail "$f is a link"
@@ -77,6 +78,17 @@ test_the_qml_runs_from_copies_of_omarchys_window_and_ours() {
   assert_no_file "$ui/shell.qml"
   assert_no_file "$ui/stale.qml"
   cmp -s "$ui/greeter.qml" "$REPO/greeter/greeter.qml" || fail "greeter.qml is not ours"
+}
+
+test_switch_mode_is_handed_on_and_keeps_to_its_console() {
+  setup
+  XDG_VTNR=3 greet --switch bob
+  assert_contains "$T/exec" "OMU_GREETER_SWITCH=1"
+  assert_contains "$T/exec" "OMARCHY_GREETER_USER=bob"
+  assert_contains "$T/exec" "OMU_GREETER_QML=$T/runtime/omarchy-mu-greeter-3/greeter.qml"
+  greet bob
+  assert_contains "$T/exec" "OMU_GREETER_SWITCH="
+  assert_not_contains "$T/exec" "OMU_GREETER_SWITCH=1"
 }
 
 test_without_omarchys_window_omarchys_greeter_runs() {

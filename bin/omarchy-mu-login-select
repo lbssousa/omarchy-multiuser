@@ -31,7 +31,13 @@
 # login at the login screen wouldn't. Its sessions run under omarchy-mu-login, our
 # PAM service (omarchy-mu-login-match first, then Omarchy's omarchy-login).
 #
+# Switch user under greetd, which runs one session at a time, starts another greetd
+# on a console of its own (omarchy-mu-greetd@<vt>.service), whose ExecStartPre runs
+# --greetd-switch <vt>: its configuration, the login screen alone in switch mode,
+# and the session to go back to when it closes unused (omarchy-mu-greetd-return).
+#
 # Usage: omarchy-mu-login-select [--greetd] [--clear]
+#        omarchy-mu-login-select --greetd-switch <vt>
 
 set -uo pipefail
 
@@ -45,7 +51,14 @@ managed=$OMU_SDDM_AUTOLOGIN
 mapfile -t accounts < <(omu_human_users)
 
 greetd=false
-if [[ ${1:-} == --greetd ]]; then
+switch_vt=""
+if [[ ${1:-} == --greetd-switch ]]; then
+  switch_vt=${2:-}
+  if [[ ! $switch_vt =~ ^[0-9]+$ || " $OMU_SWITCH_VTS " != *" $switch_vt "* ]]; then
+    echo "omarchy-mu-login-select: not a console for switching users: $switch_vt" >&2
+    exit 1
+  fi
+elif [[ ${1:-} == --greetd ]]; then
   greetd=true
   shift
 fi
@@ -57,17 +70,35 @@ is_account() {
   [[ $1 =~ $username_pattern ]] && printf '%s\n' "${accounts[@]}" | grep -qxF -- "$1"
 }
 
+# Who logged in last, if they can log in here.
+last_login() {
+  local last=""
+  [[ ! -f $OMU_LAST_USER ]] || read -r last <"$OMU_LAST_USER" || true
+  is_account "$last" && printf '%s\n' "$last"
+}
+
+# The PAM service greetd's sessions run under: ours, around Omarchy's. greetd
+# won't start with one that is missing, and ours includes Omarchy's.
+greetd_service() {
+  if [[ -f $OMU_PAM_DIR/omarchy-mu-login && -f $OMU_PAM_DIR/omarchy-login ]]; then
+    echo 'service = "omarchy-mu-login"'
+  elif [[ -f $OMU_PAM_DIR/omarchy-login ]]; then
+    echo 'service = "omarchy-login"'
+  fi
+}
+
 # greetd's configuration: the login screen, for the last person to log in, and
 # with a user in $1, that person's desktop opened once this boot without a
 # password. The console settings are omarchy-system-login's.
 greetd_config() {
-  local initial=${1:-} last=""
+  local initial=${1:-} last service
   if [[ -n $initial ]]; then
     last=$initial
-  elif [[ -f $OMU_LAST_USER ]]; then
-    read -r last <"$OMU_LAST_USER" || true
+  else
+    last=$(last_login)
   fi
   is_account "$last" || last=""
+  service=$(greetd_service)
 
   echo "# The login screen and its one automatic login, written by omarchy-mu-login-select"
   echo "# at every greetd start (omarchy-multiuser); /etc/greetd/config.toml is not read."
@@ -75,16 +106,10 @@ greetd_config() {
   echo "[terminal]"
   echo "vt = 1"
   echo "text_mode = false"
-  # greetd won't start with a PAM service that is missing, and ours includes
-  # Omarchy's, which omarchy-settings ships.
-  if [[ -f $OMU_PAM_DIR/omarchy-mu-login && -f $OMU_PAM_DIR/omarchy-login ]]; then
+  if [[ -n $service ]]; then
     echo
     echo "[general]"
-    echo 'service = "omarchy-mu-login"'
-  elif [[ -f $OMU_PAM_DIR/omarchy-login ]]; then
-    echo
-    echo "[general]"
-    echo 'service = "omarchy-login"'
+    echo "$service"
   fi
   echo
   echo "[default_session]"
@@ -96,6 +121,29 @@ greetd_config() {
     echo "command = \"$OMU_SPLASH/login-session\""
     echo "user = \"$initial\""
   fi
+}
+
+# A switch login screen on console $1: our greeter in switch mode, which closes
+# when nobody uses it, a runfile of its own, and never an automatic login. The
+# console is a fresh one, so greetd sets it up as usual.
+greetd_switch_config() {
+  local vt=$1 last service
+  last=$(last_login)
+  service=$(greetd_service)
+  echo "# Switch user's login screen on tty$vt, written by omarchy-mu-login-select for"
+  echo "# omarchy-mu-greetd@$vt.service (omarchy-multiuser)."
+  echo
+  echo "[terminal]"
+  echo "vt = $vt"
+  echo "switch = true"
+  echo
+  echo "[general]"
+  echo "runfile = \"${OMU_GREETD_CONFIG%/*}/greetd-tty$vt.run\""
+  [[ -z $service ]] || echo "$service"
+  echo
+  echo "[default_session]"
+  echo "command = \"$OMU_GREETER --switch${last:+ $last}\""
+  echo 'user = "greeter"'
 }
 
 write_greetd_config() {
@@ -146,6 +194,20 @@ autologin() {
   mkdir -p "${OMU_LOGIN_TICKET%/*}" &&
     printf '%s %s %s\n' "$1" "$boot" "$(date +%s)" | omu_atomic_write "$OMU_LOGIN_TICKET" 600
 }
+
+if [[ -n $switch_vt ]]; then
+  dir=${OMU_GREETD_CONFIG%/*}
+  mkdir -p "$dir" || exit 1
+  # The desktop that asked, locked and in the foreground as this starts.
+  back=$(loginctl show-seat seat0 -p ActiveSession --value 2>/dev/null)
+  if [[ $back =~ ^[A-Za-z0-9]+$ ]]; then
+    printf '%s\n' "$back" | omu_atomic_write "$dir/switch-tty$switch_vt.return" 644
+  else
+    rm -f "$dir/switch-tty$switch_vt.return"
+  fi
+  greetd_switch_config "$switch_vt" | omu_atomic_write "$dir/greetd-tty$switch_vt.toml" 644
+  exit
+fi
 
 # Omarchy's own omarchy-login-select decides once it ships: ours only takes its own
 # drop-in away, which would outrank Omarchy's.

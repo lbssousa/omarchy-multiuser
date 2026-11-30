@@ -45,7 +45,14 @@ printf '%s\n' "${others[@]}" | grep -qx -- "$name" || omu_die "There is no one e
 session=$(loginctl list-sessions --json=short |
   jq -r --arg user "$name" 'first(.[] | select(.user == $user and .seat == "seat0" and .class == "user") | .session) // empty')
 
-if [[ -z $session ]] && ! omu_first_console_free; then
+if [[ -z $session && $(omu_display_manager) == greetd ]]; then
+  # greetd: a login screen on a console of its own, unless every one is taken.
+  if [[ -z $(omu_greeter_session) ]] && ! omu_free_vt >/dev/null; then
+    omarchy-notification-send -u critical -g 󰍃 "No console left for $name" \
+      "Every console has someone signed in. Someone has to log out first."
+    exit 0
+  fi
+elif [[ -z $session ]] && ! omu_first_console_free; then
   omarchy-notification-send -u critical -g 󰍃 "Log out to let $name sign in" \
     "This desktop holds the console the login screen needs. Click to log out." \
     --exec omarchy-system logout

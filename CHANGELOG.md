@@ -23,7 +23,14 @@
     A polkit rule lets the `greeter` user's local, active session take them, as
     SDDM did from root. It waits a moment between accounts: a Quickshell before
     5c4f4c714 takes greetd's answer to a cancel for the next account's success.
-  - Still to come: Switch user, since greetd runs one session at a time.
+  - **Switch user under greetd**, which runs one session at a time: the lock
+    screen and System > Switch User start another greetd on a console of its
+    own (`omarchy-mu-greetd@<vt>.service`, ttys 2 to 6, the first with nobody
+    on it), whose login screen closes on Escape or after a minute unused and
+    goes back to the desktop that asked (`omarchy-mu-greetd-return`). A polkit
+    rule lets people who log in here start that unit, and only start it.
+  - **A password whose owner already has a desktop goes back to it**, from
+    either login screen, instead of starting a second one; its lock asks again.
 
 ## 0.15.2 (2026-11-29)
 

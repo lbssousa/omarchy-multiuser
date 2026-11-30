@@ -16,6 +16,12 @@ import "Strings.js" as Strings
 // is nobody's counts as a failed login. The power keys sit at the bottom, by click
 // or F key (Power.js; greeter.lua sends the keys here); Reboot and Shut down ask
 // first, under the field: Enter confirms, Esc, typing or 10 seconds cancels.
+//
+// A password whose owner already has a desktop on this seat goes back to it
+// rather than start a second one (greetd runs one session per console, so the
+// first would be on another): that desktop's lock then asks again. As Switch user's
+// login screen on a console of its own (OMU_GREETER_SWITCH), it closes on Escape
+// with nothing typed, or after a minute unused, and that console closes with it.
 ShellRoot {
   id: root
 
@@ -26,6 +32,7 @@ ShellRoot {
   // Omarchy's desktop session, which the automatic login starts too.
   readonly property var session: ["/usr/share/omarchy/default/splash/login-session"]
 
+  readonly property bool switchMode: (Quickshell.env("OMU_GREETER_SWITCH") ?? "") === "1"
   readonly property string localeName: Quickshell.env("OMU_GREETER_LOCALE") ?? ""
   readonly property var powerCaps: {
     const caps = {}
@@ -66,13 +73,27 @@ ShellRoot {
   property string pending: ""
   property var queue: []
   property bool answered: false
+  // The account being tried.
+  property string trying: ""
 
   function dismiss() {
     if (pendingPower) {
       pendingPower = null
       return
     }
+    if (switchMode && password.text === "" && phase === "password") {
+      Qt.quit()
+      return
+    }
     password.clear()
+  }
+
+  // Switch user's login screen closes after a minute nobody touches it.
+  Timer {
+    id: unused
+    interval: 60000
+    running: root.switchMode && root.phase === "password"
+    onTriggered: Qt.quit()
   }
 
   function submit() {
@@ -99,6 +120,7 @@ ShellRoot {
     const user = next.shift()
     queue = next
     answered = false
+    trying = user
     Greetd.createSession(user)
   }
 
@@ -160,7 +182,8 @@ ShellRoot {
       }
       root.pending = ""
       root.queue = []
-      Greetd.launch(root.session, [], true)
+      // Their desktop may already be running: look before starting one.
+      sessions.running = true
     }
 
     // Not this account's password: the next one, a moment later.
@@ -171,6 +194,52 @@ ShellRoot {
     function onError(error) {
       console.warn("greetd:", error)
       root.refuse()
+    }
+  }
+
+  // logind's sessions, read once the password has opened an account.
+  Process {
+    id: sessions
+    command: ["loginctl", "list-sessions", "--json=short"]
+    stdout: StdioCollector {
+      id: sessionsOut
+    }
+    onExited: root.launchOrGoBack(sessionsOut.text)
+  }
+
+  // The desktop of the account the password opened, if it runs on this seat.
+  function runningDesktop(text) {
+    try {
+      const list = JSON.parse(text)
+      for (const s of list) {
+        if (s.user === trying && s.seat === "seat0" && s.class === "user") return String(s.session)
+      }
+    } catch (e) {
+    }
+    return ""
+  }
+
+  function launchOrGoBack(text) {
+    const running = runningDesktop(text)
+    if (running === "") {
+      Greetd.launch(root.session, [], true)
+      return
+    }
+    Greetd.cancelSession()
+    goBack.command = ["loginctl", "activate", running]
+    goBack.running = true
+  }
+
+  Process {
+    id: goBack
+    onExited: {
+      if (root.switchMode) {
+        Qt.quit()
+        return
+      }
+      root.phase = "password"
+      root.progress = 0
+      fakeProgress.stop()
     }
   }
 

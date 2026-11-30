@@ -4,6 +4,10 @@
 # (default/splash/greeter), with the password alone finding the account, and the
 # power keys. $1 is the account to try first, whoever logged in last.
 #
+# With --switch first, it is Switch user's login screen on a console of its own
+# (omarchy-mu-greetd@<vt>.service): it closes after a minute unused or on Escape
+# with nothing typed, and greetd, and that console, close with it.
+#
 # Omarchy's window (Splash.qml and the rest of default/splash/ui) is used as it
 # is: a directory of our own in the runtime dir links to it, next to our
 # greeter.qml and the helpers it shares with the SDDM theme, and Quickshell runs
@@ -16,6 +20,13 @@ here=$(dirname "$(readlink -f "$0")")
 if [[ ! -f $splash/ui/Splash.qml ]]; then
   exec "$splash/greeter" "$@"
 fi
+
+switch=""
+if [[ ${1:-} == --switch ]]; then
+  switch=1
+  shift
+fi
+export OMU_GREETER_SWITCH=$switch
 
 user=${1:-}
 if [[ -n $user ]] && ! getent passwd "$user" >/dev/null; then
@@ -53,8 +64,9 @@ export XDG_CACHE_HOME=$XDG_RUNTIME_DIR/cache XDG_STATE_HOME=$XDG_RUNTIME_DIR/sta
 
 # Omarchy's window, our greeter.qml and the shared helpers, copied into one
 # directory made afresh at every start (copies, not links: QML finds a file's
-# neighbours where it was loaded from, and that must be this one).
-ui=$XDG_RUNTIME_DIR/omarchy-mu-greeter
+# neighbours where it was loaded from, and that must be this one). One per
+# console: Switch user's login screen runs as the same greeter user.
+ui=$XDG_RUNTIME_DIR/omarchy-mu-greeter-${XDG_VTNR:-1}
 rm -rf "$ui"
 mkdir -p "$ui"
 for file in "$splash"/ui/*.qml; do

@@ -47,11 +47,27 @@ var OMU_GREETER_POWER = [
     "org.freedesktop.login1.reboot-multiple-sessions",
     "org.freedesktop.login1.power-off",
     "org.freedesktop.login1.power-off-multiple-sessions",
+    // Back to a desktop already running, for a password that is its owner's.
+    "org.freedesktop.login1.chvt",
 ];
 
 polkit.addRule(function (action, subject) {
     if (subject.user == "greeter" && subject.local && subject.active &&
         OMU_GREETER_POWER.indexOf(action.id) != -1) {
+        return polkit.Result.YES;
+    }
+});
+
+// Switch user under greetd starts another greetd on a console of its own
+// (omarchy-mu-greetd@<vt>.service). A local, active session of someone who logs in
+// here (wheel or omarchy-users) may start one, on the consoles kept for it; not
+// stop, restart or change it, and no other unit.
+polkit.addRule(function (action, subject) {
+    if (action.id == "org.freedesktop.systemd1.manage-units" &&
+        /^omarchy-mu-greetd@[2-6]\.service$/.test(action.lookup("unit")) &&
+        action.lookup("verb") == "start" &&
+        subject.local && subject.active &&
+        (subject.isInGroup("wheel") || subject.isInGroup("omarchy-users"))) {
         return polkit.Result.YES;
     }
 });

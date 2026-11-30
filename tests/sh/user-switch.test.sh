@@ -99,4 +99,29 @@ test_available_only_with_someone_else() {
   if omarchy-mu-user-switch --available; then fail "nobody else"; fi
 }
 
+# Under greetd a login screen gets a console of its own, so an automatic login's
+# desktop on the first console is no reason to log out.
+greetd() {
+  mkdir -p "$T/etc/systemd/system"
+  ln -s /usr/lib/systemd/system/greetd.service "$T/etc/systemd/system/display-manager.service"
+  stub systemctl 'if [[ $1 == is-active ]]; then [[ -n ${UNIT_ACTIVE:-} ]]; exit; fi'
+}
+
+test_greetd_reaches_the_login_screen_from_the_first_console() {
+  setup
+  greetd
+  SESSIONS=$first_console omarchy-mu-user-switch cau
+  assert_contains "$calls" "omarchy-shell lock switchUser"
+  assert_not_contains "$calls" "omarchy-system logout"
+}
+
+test_greetd_with_every_console_taken_says_so_and_locks_nothing() {
+  setup
+  greetd
+  SESSIONS=$first_console UNIT_ACTIVE=1 omarchy-mu-user-switch cau
+  assert_contains "$calls" "No console left for cau"
+  assert_not_contains "$calls" omarchy-system-lock
+  assert_not_contains "$calls" switchUser
+}
+
 run_tests
