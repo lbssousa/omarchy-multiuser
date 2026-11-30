@@ -9,8 +9,10 @@
 # shellcheck source=lib.sh
 source "$(dirname "$0")/lib.sh"
 
-command -v quickshell >/dev/null && command -v python3 >/dev/null ||
-  { echo "# greeter-greetd.test.sh: quickshell or python3 not installed; skipped"; exit 0; }
+if ! command -v quickshell >/dev/null || ! command -v python3 >/dev/null; then
+  echo "# greeter-greetd.test.sh: quickshell or python3 not installed; skipped"
+  exit 0
+fi
 
 # The greeter as Quickshell will load it: no windows, an IPC target for the test.
 setup() {
@@ -41,10 +43,10 @@ greet() {
   local greetd=$!
   for _ in {1..50}; do [[ -S $sock ]] && break; sleep 0.1; done
   GREETD_SOCK=$sock OMARCHY_GREETER_USER=$2 OMU_GREETER_ACCOUNTS="alice bob carol" \
-    QT_QPA_PLATFORM=offscreen WAYLAND_DISPLAY= quickshell --path "$ui/greeter.qml" >"$T/quickshell" 2>&1 &
+    QT_QPA_PLATFORM=offscreen WAYLAND_DISPLAY='' quickshell --path "$ui/greeter.qml" >"$T/quickshell" 2>&1 &
   local shell=$!
   # Quickshell files an instance under its display, so the calls look there too.
-  q=(env WAYLAND_DISPLAY= quickshell ipc --path "$ui/greeter.qml" call test)
+  q=(env WAYLAND_DISPLAY='' quickshell ipc --path "$ui/greeter.qml" call test)
   for _ in {1..50}; do "${q[@]}" state >/dev/null 2>&1 && break; sleep 0.1; done
   "${q[@]}" type "$1" >/dev/null 2>&1
   "${q[@]}" enter >/dev/null 2>&1
