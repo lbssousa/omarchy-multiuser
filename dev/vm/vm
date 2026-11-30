@@ -1,0 +1,180 @@
+#!/bin/bash
+# A QEMU virtual machine for trying omarchy-multiuser on a real Omarchy: the
+# encrypted disk, the boot splash, the login screen (SDDM or greetd) and Switch
+# user, none of which the tests in tests/ can reach. See dev/vm/README.md for
+# what to check.
+#
+# One installed disk is kept as the base, and each try runs on a throwaway
+# copy of it (a qcow2 overlay), so a broken login screen costs a `vm fresh`.
+#
+#   vm deps                 what the host is missing
+#   vm fetch                download the Omarchy ISO and check its signature
+#   vm install              install Omarchy from the ISO onto the base disk
+#   vm fresh <name>         a new throwaway copy of the base (replaces <name>)
+#   vm run [<name>]         boot a copy (the base itself only with --base)
+#   vm key <name> <keys>    send keys, e.g. `vm key try1 ctrl-alt-f2`
+#   vm list                 the copies there are
+#
+# The VM gets 4 CPUs and 4 GiB ($VM_CPUS, $VM_MEMORY), a virtio GPU with
+# OpenGL, user networking with the guest's port 22 on the host's $VM_SSH_PORT
+# (2222), and $VM_SHARE (this checkout's packaging/) read-only as the 9p tag
+# `host`: `sudo mount -t 9p -o trans=virtio,ro host /mnt` in the guest. Disks,
+# firmware variables and the ISO live in $VM_DIR (~/.local/share/omarchy-mu-vm).
+
+set -euo pipefail
+
+here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+repo=$(cd "$here/../.." && pwd)
+
+VM_DIR=${VM_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/omarchy-mu-vm}
+VM_ISO_VERSION=${VM_ISO_VERSION:-4.6.0-rc1}
+VM_CPUS=${VM_CPUS:-4}
+VM_MEMORY=${VM_MEMORY:-4G}
+VM_DISK_SIZE=${VM_DISK_SIZE:-40G}
+VM_SSH_PORT=${VM_SSH_PORT:-2222}
+VM_SHARE=${VM_SHARE:-$repo/packaging}
+# The key Omarchy signs its ISOs and packages with (manual: Security).
+OMARCHY_KEY=40DFB630FF42BCFFB047046CF0134EE680CAC571
+
+iso=$VM_DIR/omarchy-$VM_ISO_VERSION-x86.iso
+base=$VM_DIR/base.qcow2
+
+die() { echo "vm: $*" >&2; exit 1; }
+
+ovmf() {
+  local kind=$1 dir
+  for dir in /usr/share/edk2/x64 /usr/share/edk2-ovmf/x64 /usr/share/OVMF /usr/share/ovmf/x64; do
+    if [[ -f $dir/OVMF_$kind.4m.fd ]]; then echo "$dir/OVMF_$kind.4m.fd"; return; fi
+    if [[ -f $dir/OVMF_$kind.fd ]]; then echo "$dir/OVMF_$kind.fd"; return; fi
+  done
+  return 1
+}
+
+deps() {
+  local missing=()
+  command -v qemu-system-x86_64 >/dev/null || missing+=(qemu-desktop)
+  command -v qemu-img >/dev/null || missing+=(qemu-img)
+  ovmf CODE >/dev/null || missing+=(edk2-ovmf)
+  command -v gpg >/dev/null || missing+=(gnupg)
+  command -v curl >/dev/null || missing+=(curl)
+  if (( ${#missing[@]} )); then
+    echo "Missing on the host: ${missing[*]}"
+    echo "  sudo pacman -S --needed ${missing[*]}"
+    return 1
+  fi
+  [[ -r /dev/kvm ]] || echo "Note: /dev/kvm isn't usable; the VM will be very slow (are you in the kvm group?)." >&2
+  echo "The host has what the VM needs."
+}
+
+fetch() {
+  mkdir -p "$VM_DIR"
+  local url=https://iso.omarchy.org/${iso##*/}
+  [[ -f $iso.sig ]] || curl -fL -o "$iso.sig" "$url.sig"
+  if [[ ! -f $iso ]]; then
+    # 7 GB: an interrupted download picks up where it stopped.
+    curl -fL -C - -o "$iso.part" "$url"
+    mv "$iso.part" "$iso"
+  fi
+  gpg --list-keys "$OMARCHY_KEY" >/dev/null 2>&1 ||
+    gpg --keyserver hkps://keys.openpgp.org --recv-keys "$OMARCHY_KEY"
+  # VALIDSIG ends with the primary key's fingerprint: good, and Omarchy's.
+  gpg --status-fd 1 --verify "$iso.sig" "$iso" 2>"$VM_DIR/verify.log" |
+    grep -Eq "^\[GNUPG:\] VALIDSIG .* $OMARCHY_KEY\$" ||
+    die "the ISO isn't signed by Omarchy's key (see $VM_DIR/verify.log)"
+  echo "$iso: signed by Omarchy."
+}
+
+# The QEMU command line for disk $1 with firmware variables $2, plus any
+# arguments after them.
+qemu() {
+  local disk=$1 vars=$2 name
+  shift 2
+  name=$(basename "$disk" .qcow2)
+  local accel=(-accel tcg)
+  [[ -r /dev/kvm && -w /dev/kvm ]] && accel=(-accel kvm -cpu host)
+  exec qemu-system-x86_64 \
+    -name "omarchy-mu-$name" -machine q35 "${accel[@]}" \
+    -smp "$VM_CPUS" -m "$VM_MEMORY" \
+    -drive "if=pflash,format=raw,readonly=on,file=$(ovmf CODE)" \
+    -drive "if=pflash,format=raw,file=$vars" \
+    -drive "file=$disk,if=none,id=disk,format=qcow2,discard=unmap" \
+    -device virtio-blk-pci,drive=disk,bootindex=1 \
+    -device virtio-vga-gl -display gtk,gl=on \
+    -device virtio-keyboard-pci -device virtio-tablet-pci \
+    -audiodev none,id=noaudio \
+    -nic "user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:$VM_SSH_PORT-:22" \
+    -virtfs "local,path=$VM_SHARE,mount_tag=host,security_model=none,readonly=on" \
+    -monitor "unix:$VM_DIR/$name.monitor,server,nowait" \
+    "$@"
+}
+
+install() {
+  [[ -f $iso ]] || die "no ISO yet: vm fetch"
+  if [[ -f $base ]]; then
+    [[ ${1:-} == --again ]] || die "$base exists; vm install --again replaces it (and every copy)"
+    rm -f "$VM_DIR"/*.qcow2 "$VM_DIR"/*.vars.fd
+  fi
+  mkdir -p "$VM_DIR"
+  qemu-img create -f qcow2 "$base" "$VM_DISK_SIZE" >/dev/null
+  cp "$(ovmf VARS)" "$VM_DIR/base.vars.fd"
+  echo "Install Omarchy as dev/vm/README.md says; the VM reboots from the disk afterwards."
+  qemu "$base" "$VM_DIR/base.vars.fd" \
+    -drive "file=$iso,media=cdrom,if=none,id=iso,readonly=on" \
+    -device ide-cd,drive=iso,bootindex=2
+}
+
+fresh() {
+  local name=${1:?vm fresh <name>}
+  [[ $name =~ ^[a-z0-9][a-z0-9-]*$ && $name != base ]] || die "a plain name, not base: $name"
+  [[ -f $base ]] || die "no base disk yet: vm install"
+  qemu-img create -f qcow2 -b "$base" -F qcow2 "$VM_DIR/$name.qcow2" >/dev/null
+  cp "$VM_DIR/base.vars.fd" "$VM_DIR/$name.vars.fd"
+  echo "$name: a fresh copy of the base. vm run $name"
+}
+
+run() {
+  local name=${1:-}
+  if [[ $name == --base || -z $name ]]; then
+    [[ $name == --base ]] || die "vm run <name> (vm list), or vm run --base to change the base itself"
+    # Every copy is a diff against the base: changing it would corrupt them.
+    if compgen -G "$VM_DIR/*.qcow2" | grep -vqx "$base"; then
+      die "copies of the base exist (vm list); remove them before changing the base"
+    fi
+    qemu "$base" "$VM_DIR/base.vars.fd"
+  fi
+  [[ -f $VM_DIR/$name.qcow2 ]] || die "no copy named $name: vm fresh $name"
+  qemu "$VM_DIR/$name.qcow2" "$VM_DIR/$name.vars.fd"
+}
+
+key() {
+  local name=${1:?vm key <name> <keys>} keys=${2:?vm key <name> <keys>}
+  local monitor=$VM_DIR/$name.monitor
+  [[ -S $monitor ]] || die "$name isn't running"
+  python3 -I -c '
+import socket, sys, time
+s = socket.socket(socket.AF_UNIX)
+s.connect(sys.argv[1])
+time.sleep(0.2)
+s.sendall(("sendkey " + sys.argv[2] + "\n").encode())
+time.sleep(0.2)
+' "$monitor" "$keys"
+}
+
+list() {
+  local disk
+  for disk in "$VM_DIR"/*.qcow2; do
+    [[ -f $disk && $disk != "$base" ]] || continue
+    printf '%s\t%s\n' "$(basename "$disk" .qcow2)" "$(du -h "$disk" | cut -f1)"
+  done
+}
+
+case ${1:-} in
+  deps) deps ;;
+  fetch) fetch ;;
+  install) shift; install "$@" ;;
+  fresh) shift; fresh "$@" ;;
+  run) shift; run "$@" ;;
+  key) shift; key "$@" ;;
+  list) list ;;
+  *) sed -n '/^#   vm /s/^#   //p' "$0" >&2; exit 2 ;;
+esac
