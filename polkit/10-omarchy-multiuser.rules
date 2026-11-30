@@ -71,3 +71,16 @@ polkit.addRule(function (action, subject) {
         return polkit.Result.YES;
     }
 });
+
+// Switch user's login screen closes by having its greetd's unit stopped, not by
+// quitting (greeter/greeter.qml: a greeter that quits while another console is
+// shown takes the seat back to its own). The greeter user may stop those units,
+// from a local session, whether or not it is the one on screen; nothing else.
+polkit.addRule(function (action, subject) {
+    if (action.id == "org.freedesktop.systemd1.manage-units" &&
+        /^omarchy-mu-greetd@[2-6]\.service$/.test(action.lookup("unit")) &&
+        action.lookup("verb") == "stop" &&
+        subject.user == "greeter" && subject.local) {
+        return polkit.Result.YES;
+    }
+});

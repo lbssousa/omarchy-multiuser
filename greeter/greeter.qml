@@ -82,18 +82,20 @@ ShellRoot {
       return
     }
     if (switchMode && password.text === "" && phase === "password") {
-      Qt.quit()
+      root.close()
       return
     }
     password.clear()
   }
 
-  // Switch user's login screen closes after a minute nobody touches it.
+  // Switch user's login screen closes after a minute nobody touches it: typing,
+  // a power key and coming back to its console all count as a touch.
   Timer {
     id: unused
-    interval: 60000
+    // OMU_GREETER_UNUSED_MS: the tests' shorter minute.
+    interval: Number(Quickshell.env("OMU_GREETER_UNUSED_MS") ?? "") || 60000
     running: root.switchMode && root.phase === "password"
-    onTriggered: Qt.quit()
+    onTriggered: root.close()
   }
 
   function submit() {
@@ -135,10 +137,10 @@ ShellRoot {
     progress = 0
   }
 
-  // Quickshell cancels a session that failed, and greetd answers the cancel.
-  // Waiting lets that answer arrive while nothing is being configured, where a
-  // Quickshell before 5c4f4c714 drops it as unexpected instead of taking it for
-  // the next account's.
+  // Quickshell cancels a session that failed, and greetd answers the cancel,
+  // with an error since that session's PAM worker is gone (onError). Waiting lets
+  // that answer arrive while nothing is being configured, where a Quickshell
+  // before 5c4f4c714 would otherwise take it for the next account's.
   Timer {
     id: nextAccount
     interval: 250
@@ -192,6 +194,14 @@ ShellRoot {
     }
 
     function onError(error) {
+      // Between one account and the next: greetd's answer to the cancel Quickshell
+      // sent after the failure. greetd keeps a session whose authentication failed
+      // as the one being configured, with its PAM worker gone, so cancelling it
+      // answers an error. Not a reason to stop looking.
+      if (nextAccount.running) {
+        console.log("greetd, cancelling a failed attempt:", error)
+        return
+      }
       console.warn("greetd:", error)
       root.refuse()
     }
@@ -221,6 +231,7 @@ ShellRoot {
 
   function launchOrGoBack(text) {
     const running = runningDesktop(text)
+    console.info("signed in as", trying, running === "" ? "(no desktop yet)" : "(desktop " + running + " running)")
     if (running === "") {
       Greetd.launch(root.session, [], true)
       return
@@ -230,16 +241,132 @@ ShellRoot {
     goBack.running = true
   }
 
+  // Switch user's login screen closes once the kernel shows that desktop's
+  // console. logind calls the other session active at once, but the console
+  // changes only after this Hyprland has let go of the screen: closing before
+  // that leaves the switch stuck on this console, and omarchy-mu-greetd-return
+  // then takes the seat back to whoever asked for the switch.
+  property bool leaving: false
+  readonly property string ownConsole: "tty" + (Quickshell.env("XDG_VTNR") ?? "")
+
+  Timer {
+    id: leaveAnyway
+    interval: 5000
+    onTriggered: root.close()
+  }
+
+  Timer {
+    id: consoleCheck
+    interval: 150
+    repeat: true
+    running: root.leaving
+    onTriggered: if (!shownConsole.running) shownConsole.running = true
+  }
+
+  Process {
+    id: shownConsole
+    command: ["cat", "/sys/class/tty/tty0/active"]
+    stdout: StdioCollector {
+      id: consoleOut
+    }
+    onExited: {
+      const shown = consoleOut.text.trim()
+      if (root.leaving && shown !== "" && shown !== root.ownConsole) root.close()
+    }
+  }
+
   Process {
     id: goBack
-    onExited: {
+    stderr: StdioCollector {
+      id: goBackErr
+    }
+    onExited: (exitCode, exitStatus) => {
+      if (exitCode !== 0) console.warn("going back to", command[2], "failed:", exitCode, goBackErr.text)
+      else console.info("went back to", command[2])
       if (root.switchMode) {
-        Qt.quit()
+        root.leaving = true
+        leaveAnyway.restart()
         return
       }
       root.phase = "password"
       root.progress = 0
       fakeProgress.stop()
+    }
+  }
+
+  // --- Closing Switch user's login screen ------------------------------------
+
+  // Its greetd's unit is stopped rather than this quitting: a greeter that
+  // closes on its own while another console is shown takes the seat back to its
+  // own console as its Hyprland goes, while stopping the unit doesn't. Our polkit
+  // rule lets the greeter user stop these units and nothing else; failing that,
+  // or with no console to name, it quits.
+  function close() {
+    const vt = Quickshell.env("XDG_VTNR") ?? ""
+    if (!switchMode || !/^[0-9]+$/.test(vt)) {
+      Qt.quit()
+      return
+    }
+    if (closer.running) return
+    closer.command = ["systemctl", "--no-ask-password", "--no-block", "stop", "omarchy-mu-greetd@" + vt + ".service"]
+    closer.running = true
+    closeAnyway.restart()
+  }
+
+  Process {
+    id: closer
+    onExited: (exitCode, exitStatus) => {
+      if (exitCode !== 0) {
+        console.warn("could not stop this login screen's greetd:", exitCode)
+        Qt.quit()
+      }
+    }
+  }
+
+  Timer {
+    id: closeAnyway
+    interval: 3000
+    onTriggered: Qt.quit()
+  }
+
+  // --- Coming back to this console ------------------------------------------
+
+  // After the seat went to another console and back, Hyprland gives the screen
+  // back but not the keyboard: keys reach its binds (F1 to F4) and nothing else.
+  // Mapping the windows again gives them the keyboard back. logind says nothing on
+  // the session object when it comes back, so the seat's ActiveSession is watched.
+  readonly property string sessionId: Quickshell.env("XDG_SESSION_ID") ?? ""
+  property bool windowsUp: true
+  // The power keys go back up after the windows they sit over, so they stay on top.
+  property bool powerUp: true
+
+  function remap() {
+    powerUp = false
+    windowsUp = false
+    Qt.callLater(() => {
+      root.windowsUp = true
+      powerReturn.restart()
+    })
+    if (unused.running) unused.restart()
+  }
+
+  Timer {
+    id: powerReturn
+    interval: 100
+    onTriggered: root.powerUp = true
+  }
+
+  Process {
+    id: seatWatch
+    running: root.sessionId !== ""
+    command: ["gdbus", "monitor", "--system", "--dest", "org.freedesktop.login1",
+      "--object-path", "/org/freedesktop/login1/seat/seat0"]
+    stdout: SplitParser {
+      onRead: line => {
+        const m = /'ActiveSession': <\('([^']*)'/.exec(line)
+        if (!m) return
+        if (m[1] === root.sessionId) root.remap()
+      }
     }
   }
 
@@ -252,6 +379,7 @@ ShellRoot {
     if (phase !== "password") return
     const action = Power.forFKey(powerCaps, fkey)
     if (!action) return
+    if (unused.running) unused.restart()
     if (action.confirm) {
       password.clear()
       pendingPower = action
@@ -282,6 +410,7 @@ ShellRoot {
     target: root.password
     function onTextChanged() {
       if (root.password.text !== "") root.pendingPower = null
+      if (unused.running) unused.restart()
     }
   }
 
@@ -311,7 +440,7 @@ ShellRoot {
   }
 
   Variants {
-    model: Quickshell.screens
+    model: root.windowsUp ? Quickshell.screens : []
 
     Splash {
       required property var modelData
@@ -322,7 +451,7 @@ ShellRoot {
 
   // The power keys along the bottom of each screen, over Omarchy's window.
   Variants {
-    model: root.powerActions.length > 0 ? Quickshell.screens : []
+    model: root.powerUp && root.powerActions.length > 0 ? Quickshell.screens : []
 
     PanelWindow {
       required property var modelData

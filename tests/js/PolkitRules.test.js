@@ -126,3 +126,19 @@ test("the login screen may go back to a desktop already running", () => {
   assert.equal(decide("org.freedesktop.login1.chvt", {}, [], GREETER), "yes")
   assert.equal(decide("org.freedesktop.login1.chvt", {}, [], { user: "bob" }), null)
 })
+
+test("the login screen may stop its own switch greetd, and nothing else", () => {
+  const decide = loadRules()
+  const background = { ...GREETER, active: false }
+  for (const vt of [2, 6]) {
+    assert.equal(decide(UNITS, SWITCH(`omarchy-mu-greetd@${vt}.service`, "stop"), [], GREETER), "yes", vt)
+    assert.equal(decide(UNITS, SWITCH(`omarchy-mu-greetd@${vt}.service`, "stop"), [], background), "yes", "from the background")
+  }
+  assert.equal(decide(UNITS, SWITCH("omarchy-mu-greetd@3.service", "stop"), [], { ...GREETER, local: false }), null, "remote")
+  for (const verb of ["start", "restart", "kill"])
+    assert.equal(decide(UNITS, SWITCH("omarchy-mu-greetd@3.service", verb), [], GREETER), null, verb)
+  for (const unit of ["greetd.service", "omarchy-mu-greetd@1.service", "sshd.service"])
+    assert.equal(decide(UNITS, SWITCH(unit, "stop"), [], GREETER), null, unit)
+  // Nobody else gets to stop them.
+  assert.equal(decide(UNITS, SWITCH("omarchy-mu-greetd@3.service", "stop"), ["wheel"], DESKTOP), null, "a desktop")
+})

@@ -70,10 +70,17 @@ is_account() {
   [[ $1 =~ $username_pattern ]] && printf '%s\n' "${accounts[@]}" | grep -qxF -- "$1"
 }
 
-# Who logged in last, if they can log in here.
+# Who logged in last, if they can log in here. Until someone logs in through
+# greetd (omarchy-mu-login-last), the last person SDDM let in, on a machine Omarchy
+# moved from SDDM to greetd.
 last_login() {
   local last=""
-  [[ ! -f $OMU_LAST_USER ]] || read -r last <"$OMU_LAST_USER" || true
+  if [[ -f $OMU_LAST_USER ]]; then
+    read -r last <"$OMU_LAST_USER" || true
+  elif [[ -f $OMU_SDDM_STATE ]]; then
+    last=$(awk -F= '/^\[/ { in_last = ($0 == "[Last]") } in_last && $1 ~ /^[ \t]*User[ \t]*$/ { v = $2 } END { print v }' "$OMU_SDDM_STATE")
+    last=${last//[[:space:]]/}
+  fi
   is_account "$last" && printf '%s\n' "$last"
 }
 

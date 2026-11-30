@@ -41,7 +41,7 @@ In the guest, the host's `packaging/` is the 9p tag `host`:
 
 ```bash
 sudo mount -t 9p -o trans=virtio,ro host /mnt
-sudo pacman -U /mnt/omarchy-multiuser-*.pkg.tar.zst
+sudo pacman -U "$(ls -t /mnt/omarchy-multiuser-*.pkg.tar.zst | head -1)"   # the newest build
 sudo systemctl enable --now omarchy-mu-sddm-guard.path omarchy-mu-sddm-sync.path omarchy-mu-apply-lock.path
 sudo systemctl --global enable omarchy-mu-login.service
 omarchy-mu-user-password owner     # your password becomes your own key slot

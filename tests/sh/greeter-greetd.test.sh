@@ -22,7 +22,7 @@ setup() {
   python3 -I - "$REPO/greeter/greeter.qml" "$ui/greeter.qml" <<'PY'
 import sys
 s = open(sys.argv[1]).read()
-cut = s.index("  Variants {\n    model: Quickshell.screens\n\n    Splash")
+cut = s.index("  Variants {\n    model: root.windowsUp ? Quickshell.screens : []\n\n    Splash")
 s = s[:cut] + """  IpcHandler {
     target: "test"
     function type(t: string): void { root.password.append(t) }
@@ -62,7 +62,7 @@ greet() {
   python3 -I "$REPO/tests/greetd/fake-greetd.py" "$sock" carol carol-pw >"$T/greetd" 2>&1 &
   local greetd=$!
   for _ in {1..50}; do [[ -S $sock ]] && break; sleep 0.1; done
-  GREETD_SOCK=$sock OMARCHY_GREETER_USER=$2 OMU_GREETER_ACCOUNTS="alice bob carol" \
+  XDG_SESSION_ID='' XDG_VTNR=${XDG_VTNR_FOR_TEST:-} GREETD_SOCK=$sock OMARCHY_GREETER_USER=$2 OMU_GREETER_ACCOUNTS="alice bob carol" \
     QT_QPA_PLATFORM=offscreen WAYLAND_DISPLAY='' quickshell --path "$ui/greeter.qml" >"$T/quickshell" 2>&1 &
   local shell=$!
   # Quickshell files an instance under its display, so the calls look there too.
@@ -81,6 +81,8 @@ greet() {
     for key in "${@:3}"; do
       case $key in
         type:*) "${q[@]}" type "${key#type:}" >/dev/null 2>&1 ;;
+        wait:*) sleep "${key#wait:}" ;;
+        check) { "${q[@]}" state 2>/dev/null || echo exited; } >>"$T/checks" ;;
         *) "${q[@]}" "$key" >/dev/null 2>&1 ;;
       esac
       sleep 0.3
@@ -108,6 +110,27 @@ test_the_password_finds_its_account_after_the_others() {
   assert_contains "$T/greetd" "START carol"
   assert_not_contains "$T/greetd" "REFUSED"
   assert_eq "$(cat "$T/state")" exited "the greeter quits once the session starts"
+}
+
+# greetd answers the cancel after a failed attempt with an error (its PAM worker is
+# gone); one that answered success must not stop the search either.
+test_the_search_goes_on_whatever_greetd_answers_a_cancel() {
+  setup
+  local answer
+  for answer in error success; do
+    FAKE_GREETD_CANCEL=$answer greet carol-pw bob
+    assert_eq "$(sessions)" "bob alice carol" "cancel answered with $answer"
+    assert_contains "$T/greetd" "START carol"
+  done
+}
+
+# Switch user's login screen closes once unused, but typing keeps it up.
+test_typing_keeps_switch_users_login_screen_up() {
+  setup
+  OMU_GREETER_SWITCH=1 OMU_GREETER_UNUSED_MS=2500 greet "" bob \
+    type:a wait:1.8 type:b wait:1.8 check
+  assert_eq "$(cat "$T/checks")" "password failed=false" "up past 2.5 s, typed into"
+  assert_eq "$(cat "$T/state")" exited "closed once unused"
 }
 
 test_the_last_login_is_tried_first() {
@@ -158,8 +181,14 @@ test_a_desktop_elsewhere_or_someone_elses_is_no_reason_to_go_back() {
 test_switch_users_login_screen_closes_after_going_back() {
   setup
   stub_loginctl
-  SESSIONS=$CAROL_AT_HER_DESKTOP OMU_GREETER_SWITCH=1 greet carol-pw bob
+  # It closes once the kernel shows another console, or after 5 seconds. Here the
+  # console shown stays its own (the host's), so the 5 seconds decide.
+  local shown
+  shown=$(cat /sys/class/tty/tty0/active 2>/dev/null)
+  SESSIONS=$CAROL_AT_HER_DESKTOP OMU_GREETER_SWITCH=1 XDG_VTNR_FOR_TEST=${shown#tty} \
+    greet "" bob type:carol-pw enter wait:1.5 check wait:2.5
   assert_eq "$(cat "$T/activated" 2>/dev/null)" 7
+  assert_eq "$(cat "$T/checks")" "progress failed=false" "still up while the console switches"
   assert_eq "$(cat "$T/state")" exited
 }
 
