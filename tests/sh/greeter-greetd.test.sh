@@ -48,6 +48,17 @@ case $1 in
 esac
 STUB
   chmod +x "$T/stubs/loginctl"
+  # The greeter's switch mode stops its greetd's unit when it closes, by the
+  # number of the console the host shows. Never the host's own systemctl: that
+  # one succeeds or fails by who runs the test (a build service, a session), so
+  # the login screen closed at once or only when its fallback timer ran out.
+  # Refused, as polkit refuses anyone but the greeter user, it quits at once.
+  cat >"$T/stubs/systemctl" <<'STUB'
+#!/bin/bash
+echo "$*" >>"$T/systemctl"
+exit 1
+STUB
+  chmod +x "$T/stubs/systemctl"
   export PATH=$T/stubs:$PATH
 }
 
@@ -190,6 +201,8 @@ test_switch_users_login_screen_closes_after_going_back() {
   assert_eq "$(cat "$T/activated" 2>/dev/null)" 7
   assert_eq "$(cat "$T/checks")" "progress failed=false" "still up while the console switches"
   assert_eq "$(cat "$T/state")" exited
+  # With a console to name, it asked for its greetd's unit to stop first.
+  [[ -z $shown ]] || assert_contains "$T/systemctl" "stop omarchy-mu-greetd@${shown#tty}.service"
 }
 
 test_escape_closes_switch_users_login_screen_only_when_empty() {

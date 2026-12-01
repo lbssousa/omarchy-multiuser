@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: a test of the greetd greeter ran the host's real `systemctl stop
+  omarchy-mu-greetd@<console>.service` (the console the host shows), so it
+  failed when `makepkg` ran it from a service (the stop was accepted and the
+  login screen closed only at its fallback timer), and could stop a real
+  Switch user login screen. It now uses a `systemctl` that refuses, as polkit
+  does anyone but the greeter user.
+
 ## 0.18.0 (2026-12-01)
 
 - **The login screen's Hyprland takes an administrator's additions**: a
