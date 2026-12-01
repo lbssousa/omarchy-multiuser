@@ -1,8 +1,14 @@
 # The Omarchy files the forks are based on
 
-Unmodified copies from **Omarchy 4.6.0rc1** (`VERSION`; `pacman -Q omarchy`).
+Unmodified copies from **Omarchy 4.6.0rc2** (`VERSION`; tag `v4.6.0-rc2`).
 `MAP` pairs each snapshot with the installed file it came from and the fork
 in this repository. Omarchy is MIT licensed, like this project.
+
+`MAP-sddm` does the same for the two SDDM-era files Omarchy dropped with
+greetd (`omarchy-plymouth-set` and the SDDM theme's `Main.qml`). They stay
+frozen at 4.6.0rc1, the last Omarchy with SDDM, as the base of
+`omarchy-mu-sddm-sync` and the SDDM theme until those are removed;
+`diff-base` reads both, `diff-upstream` and the pacman hook only `MAP`.
 
 - `just diff-base` shows exactly what each fork changes. The same diff is in
   every CI run's summary.

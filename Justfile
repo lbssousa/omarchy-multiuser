@@ -57,9 +57,10 @@ greeter:
     sddm-greeter-qt6 --test-mode --theme "$PWD/sddm/omarchy-multiuser"
 
 # What each fork changes relative to the Omarchy files it is based on.
+# upstream/MAP-sddm holds the SDDM-era bases, frozen at the last Omarchy with SDDM.
 diff-base:
     #!/usr/bin/env bash
-    grep -v '^#' upstream/MAP | while IFS=$'\t' read -r snap _ fork; do
+    cat upstream/MAP upstream/MAP-sddm | grep -v '^#' | while IFS=$'\t' read -r snap _ fork; do
         diff -u "upstream/$snap" "$fork"
     done
     true
@@ -68,7 +69,7 @@ diff-base:
 diff-upstream:
     #!/usr/bin/env bash
     grep -v '^#' upstream/MAP | while IFS=$'\t' read -r snap installed _; do
-        diff -u "upstream/$snap" "$installed"
+        if [[ -e $installed ]]; then diff -u "upstream/$snap" "$installed"; else echo "Not installed: $installed"; fi
     done
     true
 
@@ -78,9 +79,11 @@ refresh-upstream:
     #!/usr/bin/env bash
     set -euo pipefail
     grep -v '^#' upstream/MAP | while IFS=$'\t' read -r snap installed _; do
+        [[ -e $installed ]] || { echo "Not installed: $installed (an Omarchy older than the snapshot?)" >&2; exit 1; }
+    done
+    grep -v '^#' upstream/MAP | while IFS=$'\t' read -r snap installed _; do
         cp "$installed" "upstream/$snap"
     done
-    cp /usr/share/omarchy/default/sddm/omarchy/* upstream/sddm/omarchy/
     pacman -Q omarchy | awk '{print $2}' > upstream/VERSION
     scripts/gen-upstream-sha
 

@@ -11,8 +11,9 @@ arch=(any)
 url='https://github.com/lbssousa/omarchy-multiuser'
 license=(MIT)
 # The login screen is whichever Omarchy runs: SDDM up to 4.6, greetd after it.
-# Omarchy brings it; this package works with either.
-depends=(omarchy omarchy-settings qt6-declarative imagemagick sudo jq gum perl)
+# Omarchy brings it; this package works with either. The lock screen fork needs
+# 4.6.0-rc2's shell (BackgroundMedia.versionPrefix).
+depends=('omarchy>=4.6.0rc2' omarchy-settings qt6-declarative imagemagick sudo jq gum perl)
 optdepends=('sddm: the login screen on Omarchy 4.6 and earlier'
             'greetd: the login screen on Omarchy after 4.6'
             'pam-u2f: FIDO2 keys for sudo and polkit'
