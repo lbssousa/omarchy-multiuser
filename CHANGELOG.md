@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.18.0 (2026-12-01)
 
 - **The login screen's Hyprland takes an administrator's additions**: a
   `hyprland.lua` in `/etc/omarchy-multiuser/greeter.d/` is run after the
