@@ -162,6 +162,13 @@ login screen asks for one person's password. With greetd, this package:
   suspend, hibernate, reboot and shut down, other people's sessions open or not.
 - Its colors are Omarchy's own login colors (`/var/lib/omarchy/login/colors`),
   which `omarchy-theme-set` writes for administrators.
+- **Its look can be changed by an administrator**: every file in
+  `/etc/omarchy-multiuser/greeter.d/` is copied over Omarchy's window files
+  (`default/splash/ui/`) at each start, so a `Logo.qml` there replaces the
+  logo, and an image it loads by a relative path can sit beside it. Our
+  `greeter.qml` and its helpers aren't replaced. The files must be readable by
+  the `greeter` user. They change the login screen only: the boot splash is
+  built into the boot image from Omarchy's own files.
 
 - **Switch user** gets a console of its own. greetd runs one session at a time,
   so the lock screen's Switch user and *System › Switch User* start another
