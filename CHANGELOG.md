@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- **Needs Omarchy 4.6.0-rc2 or later.** The lock screen fork follows rc2's
+  (`shell/lock/`): it shares the desktop's decoded still wallpaper instead of
+  decoding its own (omacom/omarchy#20543), which needs rc2's
+  `BackgroundMedia.versionPrefix`. It also hands the shell its locked state
+  through `publishSessionLocked` (omacom/omarchy#20615, which pauses the media
+  scroll while locked), as rc2's own lock does, instead of the shell watching
+  `locked` as it does for older clones.
+- `upstream/` is Omarchy 4.6.0rc2's, with the greetd login screen's files
+  (`default/splash/greeter`, `greeter.lua`, `ui/greeter.qml`) now in
+  `upstream/MAP`. `omarchy-update`'s rc2 changes need nothing here:
+  `omarchy-mu-update` still runs it for administrators. The SDDM theme's and
+  `omarchy-plymouth-set`'s bases, which rc2 no longer ships, stay at 4.6.0rc1
+  in `upstream/MAP-sddm`.
+- The menu no longer gates *Appearance › Unlock* and *Update › Config ›
+  Plymouth* for administrators: rc2 dropped both with Plymouth.
 - **The login screen's look can be changed** under greetd: files in
   `/etc/omarchy-multiuser/greeter.d/` replace Omarchy's window files
   (`default/splash/ui/`), a `Logo.qml` for one, at each greeter start. Our

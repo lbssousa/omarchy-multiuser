@@ -440,10 +440,11 @@ prompt, SDDM, greetd, Switch user) on a real Omarchy without touching yours,
 
 ## Upstream
 
-`upstream/` holds the Omarchy 4.6.0rc1 files the forks start from, and
-`upstream/MAP` pairs them. The greetd side (`greeter/`, from `quattro`'s
-`default/splash/greeter`, `greeter.lua` and `ui/greeter.qml`) joins them once a
-release with greetd is installed; until then, `diff-upstream` couldn't compare it. `just diff-base` is what this project changes;
+`upstream/` holds the Omarchy 4.6.0rc2 files the forks start from, and
+`upstream/MAP` pairs them, the greetd side (`greeter/`, from
+`default/splash/greeter`, `greeter.lua` and `ui/greeter.qml`) included. The
+SDDM theme and `omarchy-mu-sddm-sync` keep their 4.6.0rc1 bases
+(`upstream/MAP-sddm`), since Omarchy no longer ships those files. `just diff-base` is what this project changes;
 `just diff-upstream` is what Omarchy changed since. After each Omarchy upgrade
 a pacman hook warns when one of those files moved.
 

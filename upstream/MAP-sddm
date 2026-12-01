@@ -1,0 +1,5 @@
+# SDDM-era files: gone from Omarchy since 4.6.0-rc2 (greetd), frozen at 4.6.0rc1.
+# Still the base of the SDDM forks, for machines on Omarchy 4.6 or earlier.
+# <snapshot in upstream/>	<file on Omarchy 4.6.0rc1>	<fork in this repository>
+bin/omarchy-plymouth-set	/usr/share/omarchy/bin/omarchy-plymouth-set	bin/omarchy-mu-sddm-sync
+sddm/omarchy/Main.qml	/usr/share/omarchy/default/sddm/omarchy/Main.qml	sddm/omarchy-multiuser/Main.qml
