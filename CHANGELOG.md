@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.18.1 (2026-12-01)
 
 - Fixed: a test of the greetd greeter ran the host's real `systemctl stop
   omarchy-mu-greetd@<console>.service` (the console the host shows), so it
