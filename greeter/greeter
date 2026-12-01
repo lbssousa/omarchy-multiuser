@@ -16,7 +16,10 @@
 splash=${OMU_SPLASH:-/usr/share/omarchy/default/splash}
 # Files that replace Omarchy's window files (Logo.qml, say) at the login screen,
 # with anything they load beside them: an administrator's, read by the greeter.
+# A hyprland.lua there is run by greeter.lua after its own settings (a monitor
+# rule, say), so it is handed on.
 overrides=${OMU_GREETER_OVERRIDES:-/etc/omarchy-multiuser/greeter.d}
+export OMU_GREETER_OVERRIDES=$overrides
 here=$(dirname "$(readlink -f "$0")")
 
 # An Omarchy without its own login screen window: its greeter, for $1.

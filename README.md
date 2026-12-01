@@ -166,9 +166,12 @@ login screen asks for one person's password. With greetd, this package:
   `/etc/omarchy-multiuser/greeter.d/` is copied over Omarchy's window files
   (`default/splash/ui/`) at each start, so a `Logo.qml` there replaces the
   logo, and an image it loads by a relative path can sit beside it. Our
-  `greeter.qml` and its helpers aren't replaced. The files must be readable by
-  the `greeter` user. They change the login screen only: the boot splash is
-  built into the boot image from Omarchy's own files.
+  `greeter.qml` and its helpers aren't replaced. A `hyprland.lua` there is run
+  by the greeter's Hyprland config after its own settings, for a monitor rule
+  pinning the scale, say (Hyprland otherwise picks one from the panel's DPI).
+  The files must be readable by the `greeter` user. They change the login
+  screen only: the boot splash is built into the boot image from Omarchy's own
+  files.
 
 - **Switch user** gets a console of its own. greetd runs one session at a time,
   so the lock screen's Switch user and *System › Switch User* start another
