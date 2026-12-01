@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.17.0 (2026-12-01)
 
 - **Needs Omarchy 4.6.0-rc2 or later.** The lock screen fork follows rc2's
   (`shell/lock/`): it shares the desktop's decoded still wallpaper instead of
