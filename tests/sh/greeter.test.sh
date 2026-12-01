@@ -24,6 +24,7 @@ setup() {
   cp "$REPO/greeter/greeter" "$REPO/greeter/greeter.lua" "$REPO/greeter/greeter.qml" "$T/share/greeter/"
   cp "$REPO"/sddm/omarchy-multiuser/{Password,Power,Strings}.js "$T/share/greeter/"
   export XDG_RUNTIME_DIR=$T/runtime
+  export OMU_GREETER_OVERRIDES=$T/etc/greeter.d
   unset XDG_VTNR
   # Hyprland notes what it was given; systemd-cat just runs it.
   printf '#!/bin/bash\nshift\nexec "$@"\n' >"$T/stubs/systemd-cat"
@@ -89,6 +90,26 @@ test_switch_mode_is_handed_on_and_keeps_to_its_console() {
   greet bob
   assert_contains "$T/exec" "OMU_GREETER_SWITCH="
   assert_not_contains "$T/exec" "OMU_GREETER_SWITCH=1"
+}
+
+test_an_administrators_overrides_replace_omarchys_files_but_not_ours() {
+  setup
+  mkdir -p "$OMU_GREETER_OVERRIDES"
+  echo "// bgrt logo" >"$OMU_GREETER_OVERRIDES/Logo.qml"
+  echo "png" >"$OMU_GREETER_OVERRIDES/bgrt-logo.png"
+  echo "// not ours" >"$OMU_GREETER_OVERRIDES/greeter.qml"
+  greet bob
+  local ui=$T/runtime/omarchy-mu-greeter-1
+  assert_eq "$(cat "$ui/Logo.qml")" "// bgrt logo"
+  assert_eq "$(cat "$ui/bgrt-logo.png")" "png"
+  assert_eq "$(cat "$ui/Splash.qml")" "// Splash"
+  cmp -s "$ui/greeter.qml" "$REPO/greeter/greeter.qml" || fail "greeter.qml was replaced"
+}
+
+test_without_overrides_omarchys_files_are_used_as_they_are() {
+  setup
+  greet bob
+  assert_eq "$(cat "$T/runtime/omarchy-mu-greeter-1/Logo.qml")" "// Logo"
 }
 
 test_without_omarchys_window_omarchys_greeter_runs() {

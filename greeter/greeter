@@ -14,6 +14,9 @@
 # that.
 
 splash=${OMU_SPLASH:-/usr/share/omarchy/default/splash}
+# Files that replace Omarchy's window files (Logo.qml, say) at the login screen,
+# with anything they load beside them: an administrator's, read by the greeter.
+overrides=${OMU_GREETER_OVERRIDES:-/etc/omarchy-multiuser/greeter.d}
 here=$(dirname "$(readlink -f "$0")")
 
 # An Omarchy without its own login screen window: its greeter, for $1.
@@ -74,6 +77,10 @@ for file in "$splash"/ui/*.qml; do
     greeter.qml | shell.qml) ;;
     *) cp "$file" "$ui/" ;;
   esac
+done
+# The overrides, then ours: greeter.qml and its helpers aren't replaced.
+for file in "$overrides"/*; do
+  [[ -f $file && -r $file ]] && cp "$file" "$ui/"
 done
 cp "$here/greeter.qml" "$here/Password.js" "$here/Power.js" "$here/Strings.js" "$ui/"
 export OMU_GREETER_QML=$ui/greeter.qml

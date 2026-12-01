@@ -17,6 +17,10 @@
   in `upstream/MAP-sddm`.
 - The menu no longer gates *Appearance › Unlock* and *Update › Config ›
   Plymouth* for administrators: rc2 dropped both with Plymouth.
+- **The login screen's look can be changed** under greetd: files in
+  `/etc/omarchy-multiuser/greeter.d/` replace Omarchy's window files
+  (`default/splash/ui/`), a `Logo.qml` for one, at each greeter start. Our
+  `greeter.qml` and its helpers stay ours.
 
 ## 0.16.0 (2026-11-30)
 
