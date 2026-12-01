@@ -39,6 +39,16 @@ if hl.get_config("misc.startup_hold_layer") ~= nil then
   hl.config({ misc = { startup_hold_layer = "overlay:omarchy-splash" } })
 end
 
+-- An administrator's additions, after the settings above: a monitor rule
+-- pinning the scale, say (Hyprland otherwise picks one from the panel's DPI).
+-- greeter/greeter names the directory, /etc/omarchy-multiuser/greeter.d;
+-- without the file nothing happens.
+local extra = (os.getenv("OMU_GREETER_OVERRIDES") or "/etc/omarchy-multiuser/greeter.d") .. "/hyprland.lua"
+local ok, err = pcall(dofile, extra)
+if not ok and not tostring(err):find("No such file", 1, true) then
+  print("omarchy-multiuser greeter: " .. tostring(err))
+end
+
 for key = 1, 4 do
   hl.bind("F" .. key, hl.dsp.exec_cmd("quickshell ipc --path '" .. qml .. "' call greeter power " .. key))
 end

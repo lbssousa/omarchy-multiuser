@@ -106,6 +106,15 @@ test_an_administrators_overrides_replace_omarchys_files_but_not_ours() {
   cmp -s "$ui/greeter.qml" "$REPO/greeter/greeter.qml" || fail "greeter.qml was replaced"
 }
 
+test_the_overrides_directory_is_handed_to_hyprland() {
+  setup
+  greet bob
+  assert_contains "$T/exec" "OMU_GREETER_OVERRIDES=$OMU_GREETER_OVERRIDES"
+  unset OMU_GREETER_OVERRIDES
+  greet bob
+  assert_contains "$T/exec" "OMU_GREETER_OVERRIDES=/etc/omarchy-multiuser/greeter.d"
+}
+
 test_without_overrides_omarchys_files_are_used_as_they_are() {
   setup
   greet bob

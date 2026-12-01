@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **The login screen's Hyprland takes an administrator's additions**: a
+  `hyprland.lua` in `/etc/omarchy-multiuser/greeter.d/` is run after the
+  greeter's own settings, for a monitor rule pinning the scale, say. The
+  greeter hands the directory on as `OMU_GREETER_OVERRIDES`.
+
 ## 0.17.0 (2026-12-01)
 
 - **Needs Omarchy 4.6.0-rc2 or later.** The lock screen fork follows rc2's
