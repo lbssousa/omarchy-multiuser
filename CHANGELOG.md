@@ -15,6 +15,8 @@
   `omarchy-mu-update` still runs it for administrators. The SDDM theme's and
   `omarchy-plymouth-set`'s bases, which rc2 no longer ships, stay at 4.6.0rc1
   in `upstream/MAP-sddm`.
+- The menu no longer gates *Appearance › Unlock* and *Update › Config ›
+  Plymouth* for administrators: rc2 dropped both with Plymouth.
 
 ## 0.16.0 (2026-11-30)
 

@@ -10,9 +10,8 @@
   "remove.security.fido2": {"when":"omarchy-pkg-present pam-u2f && omarchy-mu-fido2-authfile has","action":"omarchy-launch-floating-terminal-with-presentation omarchy-mu-remove-security-fido2"},
   // System updates need an administrator; everyone else applies their migrations.
   "update.omarchy": {"action":"omarchy-launch-floating-terminal-with-presentation omarchy-mu-update"},
-  // Machine-wide: the greeter recolor, packages, services, sudo and the disk
-  // password are administrators' business.
-  "appearance.unlock": {"when":"omarchy-mu-is-admin"},
+  // Machine-wide: packages, services, sudo and the disk password are
+  // administrators' business.
   "install": {"when":"omarchy-mu-is-admin"},
   "setup.security.sshd": {"when":"omarchy-mu-is-admin"},
   "setup.security.sudoless-docker": {"when":"omarchy-mu-is-admin && omarchy-sudo-docker --configured"},
@@ -71,7 +70,6 @@
   "update.timezone": {"when":"omarchy-mu-is-admin"},
   "setup.region.timezone": {"when":"omarchy-mu-is-admin"},
   "update.time": {"when":"omarchy-mu-is-admin"},
-  "update.config.plymouth": {"when":"omarchy-mu-is-admin"},
   "update.hardware.trackpad": {"when":"omarchy-mu-is-admin"},
   // Everyone, once there is someone to switch to.
   "system.switch-user": {"icon":"󰀙","label":"Switch User","when":"omarchy-mu-user-switch --available","action":"omarchy-mu-user-switch"},
