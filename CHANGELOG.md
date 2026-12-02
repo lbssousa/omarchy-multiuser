@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.18.3 (2026-12-02)
 
 - Fixed: the greetd login screen couldn't read
   `/etc/omarchy-multiuser/greeter.d/`, so an administrator's files there (a
