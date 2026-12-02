@@ -216,6 +216,14 @@ if [[ -n $switch_vt ]]; then
   exit
 fi
 
+# The login screen reads greeter.d as the greeter user, through the directory of
+# the slot records, which whatever writes those first makes root's alone (umask
+# 077). Others may pass through it, not list it; its records stay 600.
+if { $greetd || [[ -n $switch_vt ]]; } && [[ -d $OMU_SLOT_DIR ]]; then
+  chmod go+x -- "$OMU_SLOT_DIR" ||
+    echo "omarchy-mu-login-select: the login screen can't read $OMU_SLOT_DIR/greeter.d" >&2
+fi
+
 # Omarchy's own omarchy-login-select decides once it ships: ours only takes its own
 # drop-in away, which would outrank Omarchy's.
 if omu_upstream_users; then
