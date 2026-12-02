@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.18.2 (2026-12-02)
 
 - Resynced with Omarchy 4.6.0-rc3. The lock screen fork takes its `lock wake`
   call, which opening the laptop lid now uses: it lights the locked screen and
