@@ -343,27 +343,32 @@ Item {
   }
 
   function armBlankTimer(delayMs) {
-    idleBlankTimer.interval = delayMs || idleBlankTimer.idleMs
-    idleBlankTimer.armedAt = Date.now()
+    var now = Date.now()
+    var targetMs = delayMs || idleBlankTimer.idleMs
+    if (idleBlankTimer.running && idleBlankTimer.armedAt > 0) {
+      var elapsedMs = now - idleBlankTimer.armedAt
+      if (elapsedMs > idleBlankTimer.interval + 2000) targetMs = Math.max(targetMs, idleBlankTimer.lightUpMs)
+      else if (elapsedMs >= 0 && idleBlankTimer.interval - elapsedMs > targetMs) return
+    }
+    idleBlankTimer.interval = targetMs
+    idleBlankTimer.armedAt = now
     idleBlankTimer.restart()
   }
 
-  function blankTimerRemainingMs() {
-    return idleBlankTimer.armedAt + idleBlankTimer.interval - Date.now()
-  }
-
-  function runWake() {
+  function runWake(delayMs) {
     // A panel the lock turned off takes seconds to light again (a DisplayPort
     // monitor about five, omacom/omarchy#19946): the short run-up would end
     // just as the picture appears.
-    // Nor does input cut a longer run-up short: the pointer the lock surface
-    // appears under reports itself at once, which would take the lock that
-    // comes up with the session back to five seconds.
     var wasBlanked = displayBlanked
     displayBlanked = false
+    if (lockRequested && fingerprintPaused && fingerprintResumeTimer.running
+        && FingerprintModel.spannedSleep(Date.now() - fingerprintResumeTimer.lastTickMs, fingerprintResumeTimer.interval)) {
+      fingerprintResumeTimer.stop()
+      fingerprintSleptWhilePaused = true
+      delayMs = Math.max(delayMs || 0, idleBlankTimer.lightUpMs)
+    }
     if (!wakeProcess.running) wakeProcess.running = true
-    var runUpMs = wasBlanked ? idleBlankTimer.lightUpMs : idleBlankTimer.idleMs
-    if (lockRequested && !(idleBlankTimer.running && blankTimerRemainingMs() > runUpMs)) armBlankTimer(runUpMs)
+    if (lockRequested) armBlankTimer(wasBlanked ? idleBlankTimer.lightUpMs : delayMs)
     resumeFingerprint()
     nudgeFingerprint()
   }
@@ -389,6 +394,10 @@ Item {
   // the machine: behind the login screen it would light theirs.
   function wakeIfOnScreen() {
     if (!resumeWakeCheck.running) resumeWakeCheck.running = true
+  }
+
+  function runWakeIfOnScreen() {
+    if (!lidWakeCheck.running) lidWakeCheck.running = true
   }
 
   function resumeFingerprint() {
@@ -1093,6 +1102,14 @@ Item {
     }
   }
 
+  Process {
+    id: lidWakeCheck
+    command: ["bash", "-c", "omarchy-mu-lock-action session-active"]
+    onExited: function(exitCode) {
+      if (!LockActions.isBackgroundAnswer(exitCode)) root.runWake()
+    }
+  }
+
   // A question nobody answered doesn't wait for the next Enter.
   Timer {
     id: lockActionTimeout
@@ -1270,6 +1287,14 @@ Item {
 
     function isLocked(): string {
       return root.currentlyLocked() ? "true" : "false"
+    }
+
+    function wake(): string {
+      if (!root.currentlyLocked()) return "unlocked"
+      // "ok" behind the login screen too: the caller's fallback would light
+      // the displays of whoever is on screen.
+      root.runWakeIfOnScreen()
+      return "ok"
     }
 
     function status(): string {

@@ -443,7 +443,7 @@ prompt, SDDM, greetd, Switch user) on a real Omarchy without touching yours,
 
 ## Upstream
 
-`upstream/` holds the Omarchy 4.6.0rc2 files the forks start from, and
+`upstream/` holds the Omarchy 4.6.0rc3 files the forks start from, and
 `upstream/MAP` pairs them, the greetd side (`greeter/`, from
 `default/splash/greeter`, `greeter.lua` and `ui/greeter.qml`) included. The
 SDDM theme and `omarchy-mu-sddm-sync` keep their 4.6.0rc1 bases

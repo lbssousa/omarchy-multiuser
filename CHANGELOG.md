@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- Resynced with Omarchy 4.6.0-rc3. The lock screen fork takes its `lock wake`
+  call, which opening the laptop lid now uses: it lights the locked screen and
+  resumes the fingerprint reader, here only for the session on screen. Input no
+  longer cuts a longer run-up to blanking short, and one that ran out during a
+  suspend is taken afresh (omacom/omarchy#21163).
+- *Update > Secure Bootloader* and removing the Epic Games Launcher are
+  administrators' entries.
+- The migration that sets Antigravity CLI's defaults also runs for users
+  outside wheel, for their own settings, once an administrator has run it.
+
 ## 0.18.1 (2026-12-01)
 
 - Fixed: a test of the greetd greeter ran the host's real `systemctl stop

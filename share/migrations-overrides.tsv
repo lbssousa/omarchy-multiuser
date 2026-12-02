@@ -4,3 +4,6 @@
 # admin's, the tuning (omarchy-audio-tuning on) lives in each user's
 # ~/.config/pipewire and user units.
 1795613633.sh	mixed
+# Antigravity CLI defaults: omarchy-install-ai-cli-agy declares sudo for the
+# package, but altScreenMode goes into each user's ~/.gemini settings.
+1796128215.sh	mixed
