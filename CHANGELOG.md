@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: the greetd login screen couldn't read
+  `/etc/omarchy-multiuser/greeter.d/`, so an administrator's files there (a
+  monitor rule pinning the scale, say) did nothing. Its parent directory was
+  made root's alone; every greetd start now lets others pass through it (`711`),
+  without listing it. The records in it stay `600`.
+
 ## 0.18.2 (2026-12-02)
 
 - Resynced with Omarchy 4.6.0-rc3. The lock screen fork takes its `lock wake`

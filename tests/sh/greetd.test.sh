@@ -31,6 +31,22 @@ test_the_console_settings_are_omarchys() {
   assert_contains "$(conf)" 'user = "greeter"'
 }
 
+test_the_greeter_can_pass_through_to_its_overrides() {
+  setup
+  local dir=$T/etc/omarchy-multiuser
+  mkdir -m 700 "$dir"
+  clear_greetd
+  assert_eq "$(stat -c %a "$dir")" 711
+  # One already open to listing stays so.
+  chmod 755 "$dir"
+  clear_greetd
+  assert_eq "$(stat -c %a "$dir")" 755
+  # SDDM's greeter reads nothing there.
+  chmod 700 "$dir"
+  omarchy-mu-login-select --clear || fail "sddm clear: exit $?"
+  assert_eq "$(stat -c %a "$dir")" 700
+}
+
 test_the_login_screen_names_who_logged_in_last() {
   setup
   last bob
