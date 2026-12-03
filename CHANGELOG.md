@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.19.0 (2026-12-02)
 
 - **No maker's logo between the login screen and the desktop** (greetd): the
   console's framebuffer, which the kernel shows between two compositors and
