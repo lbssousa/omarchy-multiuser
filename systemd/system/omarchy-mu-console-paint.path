@@ -1,0 +1,6 @@
+# omarchy-multiuser: greetd wants this (greetd.service.d), so nothing enables it.
+[Unit]
+Description=Watch the login screen's colors (omarchy-multiuser)
+
+[Path]
+PathChanged=/var/lib/omarchy/login/colors

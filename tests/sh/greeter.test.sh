@@ -25,14 +25,15 @@ setup() {
   cp "$REPO"/sddm/omarchy-multiuser/{Password,Power,Strings}.js "$T/share/greeter/"
   export XDG_RUNTIME_DIR=$T/runtime
   export OMU_GREETER_OVERRIDES=$T/etc/greeter.d
-  unset XDG_VTNR
+  unset XDG_VTNR AQ_SPLASH_ADOPT
+  export OMU_CONSOLE_PAINTED=$T/run/console-painted OMU_SPLASH_ADOPT=$T/run/adopt
   # Hyprland notes what it was given; systemd-cat just runs it.
   printf '#!/bin/bash\nshift\nexec "$@"\n' >"$T/stubs/systemd-cat"
   cat >"$T/stubs/Hyprland" <<'STUB'
 #!/bin/bash
 {
   echo "args=$*"
-  env | grep -E '^(OMARCHY_GREETER_USER|OMU_GREETER_[A-Z]+|OMARCHY_SPLASH_XKB[A-Z]+)=' | sort
+  env | grep -E '^(OMARCHY_GREETER_USER|OMU_GREETER_[A-Z]+|AQ_SPLASH_ADOPT|OMARCHY_SPLASH_XKB[A-Z]+)=' | sort
 } >"$T/exec"
 STUB
   # logind can do all but hibernate.
@@ -119,6 +120,18 @@ test_without_overrides_omarchys_files_are_used_as_they_are() {
   setup
   greet bob
   assert_eq "$(cat "$T/runtime/omarchy-mu-greeter-1/Logo.qml")" "// Logo"
+}
+
+test_a_painted_console_is_taken_over_but_not_by_switch_user() {
+  setup
+  greet bob
+  assert_not_contains "$T/exec" "AQ_SPLASH_ADOPT"
+  mkdir -p "$T/run"
+  : >"$OMU_CONSOLE_PAINTED"
+  greet bob
+  assert_contains "$T/exec" "AQ_SPLASH_ADOPT=1"
+  greet --switch bob
+  assert_not_contains "$T/exec" "AQ_SPLASH_ADOPT"
 }
 
 test_without_omarchys_window_omarchys_greeter_runs() {
