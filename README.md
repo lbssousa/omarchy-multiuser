@@ -160,6 +160,14 @@ login screen asks for one person's password. With greetd, this package:
   confirmation as on SDDM, shown under the field. The greeter runs as the
   `greeter` user, so a polkit rule lets that user's local, active session
   suspend, hibernate, reboot and shut down, other people's sessions open or not.
+- **Keeps the maker's logo away** between the login screen and the desktop.
+  There the kernel shows the console's framebuffer, which after a quiet boot
+  still holds the firmware's picture. `omarchy-mu-console-paint` fills it with
+  the login background before greetd starts, and again when the theme changes
+  it (`omarchy-mu-console-paint.path`); the login screen (not Switch user's) and
+  the desktop then start with `AQ_SPLASH_ADOPT=1`
+  (`/usr/share/uwsm/env.d/20-omarchy-multiuser`), taking the picture over. The
+  screen still blinks as each compositor exits.
 - Its colors are Omarchy's own login colors (`/var/lib/omarchy/login/colors`),
   which `omarchy-theme-set` writes for administrators.
 - **Its look can be changed by an administrator**: every file in

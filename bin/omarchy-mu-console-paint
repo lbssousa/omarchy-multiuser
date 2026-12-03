@@ -1,0 +1,76 @@
+#!/bin/bash
+
+# omarchy:summary=Paint the console's framebuffer in the login screen's color, for greetd's compositors to take over
+# omarchy:requires-sudo=true
+# omarchy:hidden=true
+#
+# Between one compositor and the next (logging out, logging in) the kernel shows
+# the console's framebuffer. After a quiet boot nothing was ever written there
+# (fbcon's takeover stays deferred), so it still holds the firmware's picture, the
+# maker's logo. This fills it with the login screen's background color and says
+# so ($OMU_CONSOLE_PAINTED): the login screen (greeter/greeter) and the desktop
+# (uwsm/env.d) then have Hyprland take over the picture on screen
+# (AQ_SPLASH_ADOPT) instead of setting the mode again.
+#
+# Runs as root before every greetd start (greetd.service drop-in) and when the
+# theme changes the login colors (omarchy-mu-console-paint.path). The
+# framebuffer is not on screen while a compositor holds the display.
+#
+# Only 32-bit framebuffers are painted (XRGB8888). With none painted, nothing is
+# said, and the compositors start as they otherwise would.
+
+set -uo pipefail
+
+# shellcheck source=../lib/omarchy-multiuser/common.sh
+source "$(dirname "$(readlink -f "$0")")/../lib/omarchy-multiuser/common.sh"
+
+umask 022
+colors=${OMU_LOGIN_COLORS:-$OMU_ROOT/var/lib/omarchy/login/colors}
+graphics=${OMU_GRAPHICS:-$OMU_ROOT/sys/class/graphics}
+dev=${OMU_DEV:-$OMU_ROOT/dev}
+
+rm -f "$OMU_CONSOLE_PAINTED"
+
+# The background of ui/SplashColors.qml, with its default.
+color=1a1b26
+if [[ -r $colors ]]; then
+  while IFS= read -r line || [[ -n $line ]]; do
+    [[ $line =~ ^background=#([0-9a-fA-F]{6})[[:space:]]*$ ]] && color=${BASH_REMATCH[1]}
+  done <"$colors"
+fi
+
+tmp=$(mktemp) || exit 1
+trap 'rm -f "$tmp" "$tmp.twice"' EXIT
+
+# Fills framebuffer $1 with $2 bytes of the color: blue, green, red, unused.
+paint() {
+  local fb=$1 size=$2 have=4
+  printf '%b' "\\x${color:4:2}\\x${color:2:2}\\x${color:0:2}\\x00" >"$tmp" || return 1
+  while (( have < size )); do
+    cat "$tmp" "$tmp" >"$tmp.twice" && mv "$tmp.twice" "$tmp" || return 1
+    (( have *= 2 ))
+  done
+  head -c "$size" "$tmp" 2>/dev/null | dd of="$fb" bs=1M iflag=fullblock conv=notrunc status=none
+}
+
+painted=0 failed=0
+for sys in "$graphics"/fb[0-9]*; do
+  fb=$dev/${sys##*/}
+  [[ -e $fb ]] || continue
+  bpp="" stride="" virtual=""
+  read -r bpp 2>/dev/null <"$sys/bits_per_pixel"
+  read -r stride 2>/dev/null <"$sys/stride"
+  read -r virtual 2>/dev/null <"$sys/virtual_size"
+  height=${virtual#*,}
+  [[ $bpp == 32 && $stride =~ ^[1-9][0-9]*$ && $height =~ ^[1-9][0-9]*$ ]] || continue
+  if paint "$fb" $(( stride * height )); then
+    painted=$((painted + 1))
+  else
+    failed=$((failed + 1))
+    echo "omarchy-mu-console-paint: couldn't paint $fb" >&2
+  fi
+done
+
+# A framebuffer left with its old picture could be the one a compositor takes over.
+(( painted > 0 && failed == 0 )) || exit 0
+mkdir -p "${OMU_CONSOLE_PAINTED%/*}" && : >"$OMU_CONSOLE_PAINTED"

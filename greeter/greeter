@@ -88,7 +88,12 @@ done
 cp "$here/greeter.qml" "$here/Password.js" "$here/Power.js" "$here/Strings.js" "$ui/"
 export OMU_GREETER_QML=$ui/greeter.qml
 
-if [[ -e /run/omarchy-splash-hold/adopt ]]; then
+# Omarchy's greeter has aquamarine take over what a display shows only after the
+# boot splash. After a desktop the display shows the console, which
+# omarchy-mu-console-paint filled with our background, so that is taken over too.
+# Not by Switch user's login screen: what shows then is someone's desktop.
+painted=${OMU_CONSOLE_PAINTED:-/run/omarchy-multiuser/console-painted}
+if [[ -e ${OMU_SPLASH_ADOPT:-/run/omarchy-splash-hold/adopt} ]] || [[ -z $switch && -e $painted ]]; then
   export AQ_SPLASH_ADOPT=1
 fi
 

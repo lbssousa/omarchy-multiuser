@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **No maker's logo between the login screen and the desktop** (greetd): the
+  console's framebuffer, which the kernel shows between two compositors and
+  which after a quiet boot still holds the firmware's picture, is filled with
+  the login screen's background color (`omarchy-mu-console-paint`), and the
+  login screen's and the desktop's Hyprland take that picture over without
+  setting the mode again. The screen still blinks as each of them exits. It
+  takes effect from the next boot.
+
 ## 0.18.3 (2026-12-02)
 
 - Fixed: the greetd login screen couldn't read

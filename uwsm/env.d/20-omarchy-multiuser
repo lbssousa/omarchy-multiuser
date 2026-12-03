@@ -1,0 +1,8 @@
+# omarchy-multiuser: between the login screen and the desktop the display shows
+# the console, which omarchy-mu-console-paint filled with the login screen's
+# background; aquamarine takes that picture over instead of setting the mode
+# again. Sorts after Omarchy's 10-omarchy, which unsets this outside the boot
+# splash's handoff.
+if [ -e /run/omarchy-multiuser/console-painted ]; then
+  export AQ_SPLASH_ADOPT=1
+fi

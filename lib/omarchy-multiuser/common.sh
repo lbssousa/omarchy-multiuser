@@ -36,6 +36,9 @@ OMU_GREETD_ETC_CONFIG=${OMU_GREETD_ETC_CONFIG:-$OMU_ROOT/etc/greetd/config.toml}
 # Omarchy's login screen and desktop session, as greetd runs them. They go into
 # greetd's configuration as they are, so they are never under $OMU_ROOT.
 OMU_SPLASH=${OMU_SPLASH:-/usr/share/omarchy/default/splash}
+# Left by omarchy-mu-console-paint once the console's framebuffer holds the login
+# screen's color: greeter/greeter and uwsm/env.d name the same file.
+OMU_CONSOLE_PAINTED=${OMU_CONSOLE_PAINTED:-$OMU_ROOT/run/omarchy-multiuser/console-painted}
 # Our login screen (greeter/), which finds the account by its password.
 OMU_GREETER=${OMU_GREETER:-/usr/share/omarchy-multiuser/greeter/greeter}
 # The display manager systemd starts (display-manager.service links to it).

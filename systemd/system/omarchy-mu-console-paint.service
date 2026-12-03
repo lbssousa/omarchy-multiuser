@@ -1,0 +1,6 @@
+[Unit]
+Description=Paint the console in the login screen's color (omarchy-multiuser)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/omarchy-mu-console-paint
