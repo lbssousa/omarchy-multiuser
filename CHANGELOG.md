@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.19.1 (2026-12-05)
 
 - Resynced with Omarchy 4.6.0-rc4. Its guided *Setup > Security > Secure Boot*,
   which takes over moving the machine to systemd-boot from *Update > Secure
