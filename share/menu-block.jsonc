@@ -51,7 +51,7 @@
   "remove.gaming.retroarch": {"when":"omarchy-mu-is-admin && omarchy-pkg-present retroarch"},
   "remove.gaming.minecraft": {"when":"omarchy-mu-is-admin && omarchy-pkg-present minecraft-launcher"},
   "remove.gaming.geforce-now": {"when":"omarchy-mu-is-admin && flatpak info com.nvidia.geforcenow"},
-  "remove.gaming.xbox-controllers": {"when":"omarchy-mu-is-admin && omarchy-pkg-present xpadneo-dkms"},
+  "remove.gaming.xbox-controllers": {"when":"omarchy-mu-is-admin && (omarchy-pkg-present xpadneo || omarchy-pkg-present xpadneo-dkms)"},
   "remove.gaming.lutris": {"when":"omarchy-mu-is-admin && omarchy-pkg-present lutris"},
   "remove.gaming.epic": {"when":"omarchy-mu-is-admin && omarchy-pkg-present epic-games-launcher-bin"},
   "remove.gaming.heroic": {"when":"omarchy-mu-is-admin && omarchy-pkg-present heroic-games-launcher-bin"},
@@ -68,6 +68,9 @@
   "update.firmware": {"when":"omarchy-mu-is-admin"},
   // Omarchy 4.6.0-rc3: moving the machine from Limine to systemd-boot.
   "update.bootloader": {"when":"omarchy-mu-is-admin && [[ $(omarchy-boot-backend) == \"limine\" ]] && omarchy-boot-switch --available"},
+  // Omarchy 4.6.0-rc4 folds that move into a guided Secure Boot setup, which
+  // enrolls keys in the firmware.
+  "setup.security.secure-boot": {"when":"omarchy-mu-is-admin && omarchy-pkg-present omarchy-boot-secure && { [[ $(omarchy-boot-backend) == \"systemd-boot\" ]] || omarchy-boot-switch --available; }"},
   // Omarchy 4.5.0 has it under Update; later releases moved it to Setup > Region,
   // whose Language and Formats stay each person's own.
   "update.timezone": {"when":"omarchy-mu-is-admin"},
