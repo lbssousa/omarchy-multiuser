@@ -1,6 +1,7 @@
 # The Omarchy files the forks are based on
 
-Unmodified copies from **Omarchy 4.6.0rc3** (`VERSION`; tag `v4.6.0-rc3`).
+Unmodified copies from **Omarchy 4.6.0rc4** (`VERSION`; package `4.6.0rc4-1`,
+which has no tag on GitHub).
 `MAP` pairs each snapshot with the installed file it came from and the fork
 in this repository. Omarchy is MIT licensed, like this project.
 

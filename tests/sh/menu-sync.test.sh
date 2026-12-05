@@ -59,7 +59,7 @@ test_admin_gates_keep_upstream_conditions() {
     // Entries Omarchy renamed: the block gates both ids, for older and newer
     // releases, and menu-sync leaves out the one the installed menu lacks.
     const renamed = { "update.timezone": "setup.region.timezone", "update.password.drive": "update.password",
-      "setup.reset": "remove.factory-reset" }
+      "setup.reset": "remove.factory-reset", "update.bootloader": "setup.security.secure-boot" }
     for (const pair of Object.entries(renamed)) {
       if (!pair.some(id => upstream[id])) continue
       for (const id of pair) if (!upstream[id]) delete block[id]

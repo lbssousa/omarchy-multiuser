@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Resynced with Omarchy 4.6.0-rc4. Its guided *Setup > Security > Secure Boot*,
+  which takes over moving the machine to systemd-boot from *Update > Secure
+  Bootloader*, is an administrators' entry.
+- Removing Xbox controller support stays an administrators' entry now that
+  Omarchy installs the prebuilt `xpadneo` driver, not only `xpadneo-dkms`.
+
 ## 0.19.0 (2026-12-02)
 
 - **No maker's logo between the login screen and the desktop** (greetd): the
