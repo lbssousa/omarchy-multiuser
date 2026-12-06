@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.19.2 (2026-12-06)
 
 - Fixed: the lock screen answered each password prompt twice, and the spare
   answer was read as the reply to the next prompt. A PAM module that asks
