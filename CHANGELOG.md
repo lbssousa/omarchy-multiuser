@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- Resynced with Omarchy's `quattro` (the release after 4.6.0). Its
+  `omarchy-update` asks for the password again when the update's
+  authorization runs out, pauses the keyring's WKD sync while packages
+  install, and `omarchy-migrate` re-authorizes before migrating; administrators
+  get them unchanged through `omarchy-mu-update`. *Reboot into Tiny* (Ctrl on
+  Reboot) stays everyone's: Tiny is each person's own, armed in their home
+  and taken at their own login, and Reboot was already open to all.
+- In a Tiny session, which has no shell, the per-login upkeep
+  (`omarchy-mu-login`: menu entries, update icon, lock screen, fingerprint
+  invitation) waits for the next full login.
+
 ## 0.19.2 (2026-12-06)
 
 - Fixed: the lock screen answered each password prompt twice, and the spare
