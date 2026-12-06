@@ -58,6 +58,8 @@ Item {
   // apart from authenticatingPassword, which here stays on through the
   // on-screen check and a child account's administrator check.
   property bool passwordAttemptPending: false
+  // Prompts already answered in this attempt.
+  property var answeredPrompts: []
   property string failureMessage: ""
   property int failedAttempts: 0
   property string backgroundPath: ""
@@ -490,6 +492,7 @@ Item {
 
     runWake()
     pendingPassword = password
+    answeredPrompts = []
     failureMessage = ""
     authenticatingPassword = true
     passwordAttemptPending = true
@@ -499,13 +502,43 @@ Item {
       handlePasswordFailure()
       return
     }
-
-    Qt.callLater(respondToPasswordPrompt)
   }
 
+  // Called once per PAM message, so each prompt gets one answer. A module
+  // that asks the same question again within one attempt has refused the
+  // answer: pam_himmelblau, for one, asks for the Hello PIN again after a
+  // wrong one, until its retry limit locks the PIN. Replaying the typed secret
+  // would spend every try on one typo, so the attempt fails instead
+  // (omacom/omarchy#22053).
   function respondToPasswordPrompt() {
     if (!authenticatingPassword || !passwordPam.active || !passwordPam.responseRequired) return
+    var prompt = String(passwordPam.message || "")
+    if (answeredPrompts.indexOf(prompt) !== -1) {
+      refusePasswordAttempt()
+      return
+    }
+    answeredPrompts.push(prompt)
     passwordPam.respond(pendingPassword)
+  }
+
+  // Settles the attempt before ending the conversation, so an onError or
+  // onCompleted that the abort brings finds it settled.
+  function refusePasswordAttempt() {
+    if (!settlePasswordAttempt()) return
+    var typed = pendingPassword
+    pendingPassword = ""
+    passwordPam.abort()
+    passwordAttemptRefused(typed)
+  }
+
+  // A child's lock screen also opens with an administrator's password; still
+  // "checking" meanwhile, so nothing else starts.
+  function passwordAttemptRefused(typed) {
+    if (lockRequested && childAccount && typed.length > 0) {
+      checkAdultPassword(typed)
+      return
+    }
+    handlePasswordFailure()
   }
 
   // True for the first answer to the attempt in flight, false for a second
@@ -724,7 +757,8 @@ Item {
     config: "omarchy-lock-password"
     user: root.userName
 
-    onResponseRequiredChanged: root.respondToPasswordPrompt()
+    // Not onResponseRequiredChanged as well: it fires for the same prompt,
+    // and a second answer would be read as the answer to the next prompt.
     onPamMessage: root.respondToPasswordPrompt()
 
     onCompleted: function(result) {
@@ -736,13 +770,7 @@ Item {
         root.unlockIfOnScreen()
         return
       }
-      // A child's lock screen also opens with an administrator's password; still
-      // "checking" meanwhile, so nothing else starts.
-      if (root.lockRequested && root.childAccount && typed.length > 0) {
-        root.checkAdultPassword(typed)
-        return
-      }
-      root.handlePasswordFailure()
+      root.passwordAttemptRefused(typed)
     }
 
     onError: function(error) {

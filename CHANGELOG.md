@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: the lock screen answered each password prompt twice, and the spare
+  answer was read as the reply to the next prompt. A PAM module that asks
+  again after a wrong answer (pam_himmelblau's Hello PIN, say) had one typo
+  replayed until its retry limit locked it. Each prompt now gets one answer,
+  and a prompt asked again in the same attempt fails it; on a child's account
+  that attempt still goes on to the administrator's-password check
+  (omacom/omarchy#22053).
+
 ## 0.19.1 (2026-12-05)
 
 - Resynced with Omarchy 4.6.0-rc4. Its guided *Setup > Security > Secure Boot*,
