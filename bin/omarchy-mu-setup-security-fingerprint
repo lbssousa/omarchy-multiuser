@@ -2,7 +2,7 @@
 
 # omarchy:summary=Enroll your fingerprint for sudo, polkit, and lock screen (per user)
 #
-# Fork of omarchy-setup-security-fingerprint (upstream/bin) for machines with
+# Fork of omarchy-security-fingerprint (upstream/bin) for machines with
 # more than one user:
 #
 #   - enrolling needs no root: fprintd's polkit policy lets a user in an

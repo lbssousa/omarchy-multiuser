@@ -59,7 +59,8 @@ test_admin_gates_keep_upstream_conditions() {
     // Entries Omarchy renamed: the block gates both ids, for older and newer
     // releases, and menu-sync leaves out the one the installed menu lacks.
     const renamed = { "update.timezone": "setup.region.timezone", "update.password.drive": "update.password",
-      "setup.reset": "remove.factory-reset", "update.bootloader": "setup.security.secure-boot" }
+      "setup.reset": "remove.factory-reset", "update.bootloader": "setup.security.secure-boot",
+      "setup.security.sshd": "setup.security.ssh.sshd", "remove.security.sshd": "setup.security.ssh.stop-logins" }
     for (const pair of Object.entries(renamed)) {
       if (!pair.some(id => upstream[id])) continue
       for (const id of pair) if (!upstream[id]) delete block[id]
@@ -87,6 +88,24 @@ test_admin_gates_keep_upstream_conditions() {
     }
     if (bad.length) { console.error(bad.join("\n")); process.exit(1) }
   ' "$menu" <(printf '{\n%s\n}\n' "$(cat "$REPO/share/menu-block.jsonc")") "$snapshot" || fail "admin gates out of date"
+}
+
+# Omarchy after 4.6.1 moved the SSH server's entries: the new ids are gated,
+# whole, and the old ones left out.
+test_ssh_server_entries_stay_with_administrators() {
+  OMU_UPSTREAM_MENU=$REPO/upstream/default/omarchy/omarchy-menu.jsonc omarchy-mu-menu-sync "$T/menu.jsonc"
+  valid_jsonc "$T/menu.jsonc"
+  local id
+  for id in setup.security.ssh.sshd setup.security.ssh.stop-logins; do
+    grep "\"$id\": " "$T/menu.jsonc" >"$T/entry" || fail "no $id"
+    assert_contains "$T/entry" '"when":"omarchy-mu-is-admin'
+    assert_contains "$T/entry" '"action":"omarchy-launch-floating-terminal-with-presentation'
+    assert_contains "$T/entry" '"label":"'
+  done
+  assert_not_contains "$T/menu.jsonc" '"setup.security.sshd"'
+  assert_not_contains "$T/menu.jsonc" '"remove.security.sshd"'
+  # Each person's own SSH keys stay everyone's.
+  assert_not_contains "$T/menu.jsonc" '"setup.security.ssh.sync"'
 }
 
 test_english_without_language_file() {

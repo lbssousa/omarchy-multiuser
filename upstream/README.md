@@ -1,7 +1,9 @@
 # The Omarchy files the forks are based on
 
-Unmodified copies from **Omarchy 4.6.0rc4** (`VERSION`; package `4.6.0rc4-1`,
-which has no tag on GitHub).
+Unmodified copies from Omarchy's **`quattro`** branch at `cbc96b066`
+(2026-12-06), the release after 4.6.0 (`VERSION`). Only `omarchy-update`,
+`omarchy-migrate` and `omarchy-menu.jsonc` changed since 4.6.0rc4, which
+4.6.0 matched; all three are references, not bases (see below).
 `MAP` pairs each snapshot with the installed file it came from and the fork
 in this repository. Omarchy is MIT licensed, like this project.
 
@@ -20,8 +22,10 @@ frozen at 4.6.0rc1, the last Omarchy with SDDM, as the base of
   copies as the base (`git merge-file <fork> upstream/<file> <installed>`),
   then `just refresh-upstream`.
 
-`omarchy-provision-owner`, `omarchy-plymouth-set` and `omarchy-menu.jsonc`
-are references rather than bases: `omarchy-mu-user-add` follows
+`omarchy-provision-owner`, `omarchy-plymouth-set`, `omarchy-menu.jsonc`,
+`omarchy-update` and `omarchy-migrate` are references rather than bases
+(`omarchy-mu-update` and `omarchy-mu-migrate` hand administrators the
+installed scripts): `omarchy-mu-user-add` follows
 provision-owner's `finalize_user`, `omarchy-mu-sddm-sync` reads what
 plymouth-set writes, and `share/menu-block.jsonc` overrides menu ids.
 
