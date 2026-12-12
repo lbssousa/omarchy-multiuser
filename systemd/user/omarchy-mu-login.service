@@ -1,6 +1,10 @@
 [Unit]
 Description=Multi-user menu entries, update icon and fingerprint invitation (omarchy-multiuser)
 After=graphical-session.target
+# Omarchy's Tiny (after 4.6) runs Hyprland without the shell, whose lock
+# screen, bar and notifications this keeps; it skips its own such services
+# with the same condition (omarchy-system-tiny). The next full login catches up.
+ConditionPathExists=!%t/omarchy-tiny
 
 [Service]
 Type=oneshot
