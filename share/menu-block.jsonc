@@ -21,6 +21,10 @@
   // (the key's slot is nobody's), but it is the whole machine's to decide.
   "setup.security.passwordless-login": {"when":"omarchy-mu-is-admin"},
   "remove.security.sshd": {"when":"omarchy-mu-is-admin && systemctl is-enabled --quiet sshd"},
+  // Omarchy after 4.6.1 has both SSH server entries under Setup > Security > SSH. The
+  // rest of that submenu is each person's own: their key, agent and authorized_keys.
+  "setup.security.ssh.sshd": {"when":"omarchy-mu-is-admin"},
+  "setup.security.ssh.stop-logins": {"when":"omarchy-mu-is-admin && systemctl is-enabled --quiet sshd"},
   "remove.security.sudoless-docker": {"when":"omarchy-mu-is-admin && ! omarchy-sudo-docker --configured"},
   // Data drives only once each person's password is their own key to the system disk.
   "update.password.drive": {"when":"omarchy-mu-is-admin","action":"omarchy-launch-floating-terminal-with-presentation omarchy-mu-drive-password"},

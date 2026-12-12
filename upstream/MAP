@@ -1,8 +1,8 @@
 # <snapshot in upstream/>	<installed Omarchy file>	<fork in this repository>
-bin/omarchy-setup-security-fido2	/usr/share/omarchy/bin/omarchy-setup-security-fido2	bin/omarchy-mu-setup-security-fido2
-bin/omarchy-remove-security-fido2	/usr/share/omarchy/bin/omarchy-remove-security-fido2	bin/omarchy-mu-remove-security-fido2
-bin/omarchy-setup-security-fingerprint	/usr/share/omarchy/bin/omarchy-setup-security-fingerprint	bin/omarchy-mu-setup-security-fingerprint
-bin/omarchy-remove-security-fingerprint	/usr/share/omarchy/bin/omarchy-remove-security-fingerprint	bin/omarchy-mu-remove-security-fingerprint
+bin/omarchy-security-fido2	/usr/share/omarchy/bin/omarchy-security-fido2	bin/omarchy-mu-setup-security-fido2
+bin/omarchy-security-fido2	/usr/share/omarchy/bin/omarchy-security-fido2	bin/omarchy-mu-remove-security-fido2
+bin/omarchy-security-fingerprint	/usr/share/omarchy/bin/omarchy-security-fingerprint	bin/omarchy-mu-setup-security-fingerprint
+bin/omarchy-security-fingerprint	/usr/share/omarchy/bin/omarchy-security-fingerprint	bin/omarchy-mu-remove-security-fingerprint
 bin/omarchy-apply-lock	/usr/share/omarchy/bin/omarchy-apply-lock	bin/omarchy-mu-apply-lock
 bin/omarchy-migrate	/usr/share/omarchy/bin/omarchy-migrate	bin/omarchy-mu-migrate
 bin/omarchy-migrate-notify	/usr/share/omarchy/bin/omarchy-migrate-notify	bin/omarchy-mu-migrate-notify

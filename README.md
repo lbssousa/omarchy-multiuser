@@ -12,8 +12,8 @@ points the Omarchy menu at them.
 | One password opens the disk, logs in and is root's | **Each person's password is their own LUKS key slot**: typing it at the disk prompt or the login screen says who they are |
 | Greeter: a password box for the last user | A password box that **finds the account**: no list, no username (`omarchy-mu-login-match`) |
 | Autologin of the owner, for good on encrypted installs | One automatic login, at that boot, for **whoever opened the disk** (`omarchy-mu-login-select`); the login screen any other time |
-| `omarchy-setup-security-fido2` writes `/etc/fido2/fido2` for one user and refuses a second | Each user adds their own line (`omarchy-mu-setup-security-fido2`); several keys per user |
-| `omarchy-remove-security-{fido2,fingerprint}` tear PAM and packages down for everyone | Each user removes their own keys/prints; machine-wide teardown only when nobody has any left |
+| `omarchy-security-fido2` (`omarchy-setup-security-fido2` up to 4.6.1) writes `/etc/fido2/fido2` for one user and refuses a second | Each user adds their own line (`omarchy-mu-setup-security-fido2`); several keys per user |
+| `omarchy-security-{fido2,fingerprint} --disable` (`omarchy-remove-security-*` up to 4.6.1) tear PAM and packages down for everyone | Each user removes their own keys/prints; machine-wide teardown only when nobody has any left |
 | `omarchy-apply-lock` drops fingerprint unlock if *the caller* has no prints | Kept while *any* user has prints (`omarchy-mu-apply-lock`, re-run by a path unit) |
 | Migrations stall for users outside `wheel` | Run what they can, privileged parts gated on an admin's run (`omarchy-mu-migrate`) |
 | Root has the owner's password; ISO installs grant the owner sudo by name | Root's password follows its holder, an administrator, and passes to whoever removes them; sudo grants by name or UID removed with the account |
@@ -451,7 +451,7 @@ prompt, SDDM, greetd, Switch user) on a real Omarchy without touching yours,
 
 ## Upstream
 
-`upstream/` holds the Omarchy files the forks start from (`quattro` after 4.6.0), and
+`upstream/` holds the Omarchy files the forks start from (`quattro` after 4.6.1), and
 `upstream/MAP` pairs them, the greetd side (`greeter/`, from
 `default/splash/greeter`, `greeter.lua` and `ui/greeter.qml`) included. The
 SDDM theme and `omarchy-mu-sddm-sync` keep their 4.6.0rc1 bases
