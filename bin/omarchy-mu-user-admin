@@ -51,7 +51,7 @@ if [[ -z $user ]]; then
 fi
 
 getent passwd "$user" >/dev/null || omu_die "No such user: $user"
-omu_human_users | grep -qx -- "$user" || omu_die "$user is a system account."
+grep -qx -- "$user" < <(omu_human_users) || omu_die "$user is a system account."
 
 current=off
 omu_is_admin "$user" && current=on
@@ -95,7 +95,7 @@ if [[ $current == off ]]; then
   exit 0
 fi
 [[ $user != "$(id -un)" ]] || omu_die "You can't take away your own administrator rights; ask another administrator."
-omu_admins | grep -vx -- "$user" >/dev/null ||
+grep -qvx -- "$user" < <(omu_admins) ||
   omu_die "$user is the last administrator; make someone else one first."
 # gpasswd can't take a user out of their primary group.
 admin_gid=$(getent group "$OMU_ADMIN_GROUP" | cut -d: -f3)
@@ -117,7 +117,7 @@ sudo omarchy-mu-accounts drop-grants "$user"
 sudo gpasswd -d "$user" "$OMU_ADMIN_GROUP" >/dev/null
 sync_watchers
 sudo groupadd -f "$OMU_USERS_GROUP"
-omu_group_members "$OMU_USERS_GROUP" | grep -qx -- "$user" || sudo gpasswd -a "$user" "$OMU_USERS_GROUP" >/dev/null
+grep -qx -- "$user" < <(omu_group_members "$OMU_USERS_GROUP") || sudo gpasswd -a "$user" "$OMU_USERS_GROUP" >/dev/null
 sudo omarchy-mu-accounts check-root "$user" ||
   omu_die "$user is out of $OMU_ADMIN_GROUP, but can still reach root (see above)."
 omu_info "$user is no longer an administrator."

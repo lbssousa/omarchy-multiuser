@@ -40,7 +40,7 @@ if [[ -z $name ]]; then
   [[ -n $choice ]] || exit 0
   name=${choice##*$'\t'}
 fi
-printf '%s\n' "${others[@]}" | grep -qx -- "$name" || omu_die "There is no one else named $name."
+grep -qx -- "$name" < <(printf '%s\n' "${others[@]}") || omu_die "There is no one else named $name."
 
 session=$(loginctl list-sessions --json=short |
   jq -r --arg user "$name" 'first(.[] | select(.user == $user and .seat == "seat0" and .class == "user") | .session) // empty')

@@ -19,6 +19,14 @@
 - In a Tiny session, which has no shell, the per-login upkeep
   (`omarchy-mu-login`: menu entries, update icon, lock screen, fingerprint
   invitation) waits for the next full login.
+- Fixed: checks that look someone up in a list (is this a person's account, an
+  administrator, a member of the group) could miss a match near the top of a
+  long one. `grep` stops at the first match, and under `pipefail` the list
+  command it cut short made the check fail. In the worst case, taking away
+  someone's administrator rights didn't warn that a sudoers file still names
+  them. The other checks refused someone valid, or skipped a step. No
+  ordinary machine's lists are long enough to make it likely. Found by
+  shellcheck 0.12 (SC2337).
 
 ## 0.19.2 (2026-12-06)
 
