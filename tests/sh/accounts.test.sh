@@ -91,9 +91,11 @@ test_a_match_early_in_a_long_list_counts() {
   setup
   set -o pipefail
   source "$REPO/lib/omarchy-multiuser/common.sh"
+  # shellcheck disable=SC2329  # the library calls it
   id() { echo "$OMU_ADMIN_GROUP $(seq -s ' ' 100000)"; }
   omu_is_admin || fail "this session: not an administrator"
   omu_is_admin owner || fail "owner: not an administrator"
+  # shellcheck disable=SC2329  # the library calls it
   omu_group_members() { echo owner; seq 100000; }
   omu_in_group owner docker || fail "not in the group"
 }
