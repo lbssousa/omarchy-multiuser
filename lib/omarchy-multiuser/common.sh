@@ -83,15 +83,21 @@ omu_info() {
   echo -e "\e[32m$*\e[0m"
 }
 
+# A check through grep reads its list as `grep -q ... < <(list)`, never
+# `list | grep -q`: grep stops at the first match (with >/dev/null too), and
+# under pipefail a list cut short by that turns a match into a failure.
+
 # omu_is_admin [user] — member of the admin group (wheel). With a user, the
 # account as configured; without one, this session's groups, which are what
 # sudo goes by: a change to wheel takes effect at the next login for both.
 omu_is_admin() {
-  if (( $# )); then
-    id -nG "$1" 2>/dev/null
-  else
-    id -nG
-  fi | tr ' ' '\n' | grep -qx "$OMU_ADMIN_GROUP"
+  grep -qx "$OMU_ADMIN_GROUP" < <(
+    if (( $# )); then
+      id -nG "$1" 2>/dev/null
+    else
+      id -nG
+    fi | tr ' ' '\n'
+  )
 }
 
 # Human accounts SDDM would list: uid 1000..59999 with a login shell.
@@ -318,7 +324,7 @@ omu_group_members() {
 # omu_in_group <user> <group> — a listed member, or through the primary group.
 omu_in_group() {
   local group gid
-  omu_group_members "$2" | grep -x -- "$1" >/dev/null && return 0
+  grep -qx -- "$1" < <(omu_group_members "$2") && return 0
   group=$(getent group "$2") || return 1
   gid=$(getent passwd "$1" | cut -d: -f4)
   [[ -n $gid && $gid == "$(cut -d: -f3 <<<"$group")" ]]
@@ -374,7 +380,7 @@ omu_drop_grants() {
 
   for file in "$OMU_SUDOERS_DIR"/* "$OMU_ROOT/etc/sudoers"; do
     [[ -f $file ]] || continue
-    if grep -vE '^[[:space:]]*#' "$file" | grep -qwF -- "$user"; then
+    if grep -qwF -- "$user" < <(grep -vE '^[[:space:]]*#' "$file"); then
       echo "Warning: ${file#"$OMU_ROOT"} still names $user; check it with visudo." >&2
     fi
   done

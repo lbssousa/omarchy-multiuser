@@ -67,7 +67,7 @@ username_pattern='^[a-z_][a-z0-9_-]{0,31}$'
 
 # Whether $1 is one of the people who can log in here.
 is_account() {
-  [[ $1 =~ $username_pattern ]] && printf '%s\n' "${accounts[@]}" | grep -qxF -- "$1"
+  [[ $1 =~ $username_pattern ]] && grep -qxF -- "$1" < <(printf '%s\n' "${accounts[@]}")
 }
 
 # Who logged in last, if they can log in here. Until someone logs in through
@@ -277,6 +277,6 @@ elif (( ${#accounts[@]} > 0 )); then
   ! omu_journal_pending || exit 0
   omu_map_valid || exit 0
   user=$(omu_map_user_for_slot "$uuid" "$slot")
-  [[ -n $user ]] && printf '%s\n' "${accounts[@]}" | grep -qx -- "$user" && omu_in_sync "$user" || exit 0
+  [[ -n $user ]] && grep -qx -- "$user" < <(printf '%s\n' "${accounts[@]}") && omu_in_sync "$user" || exit 0
   autologin "$user"
 fi

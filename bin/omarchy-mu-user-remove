@@ -41,10 +41,10 @@ if [[ -z $user ]]; then
 fi
 
 getent passwd "$user" >/dev/null || omu_die "No such user: $user"
-omu_human_users | grep -x -- "$user" >/dev/null || omu_die "$user is a system account."
+grep -qx -- "$user" < <(omu_human_users) || omu_die "$user is a system account."
 [[ $user != "$(id -un)" ]] || omu_die "You can't remove your own account."
 if omu_is_admin "$user"; then
-  omu_admins | grep -vx -- "$user" >/dev/null || omu_die "$user is the last administrator."
+  grep -qvx -- "$user" < <(omu_admins) || omu_die "$user is the last administrator."
 fi
 
 home=$(getent passwd "$user" | cut -d: -f6)
