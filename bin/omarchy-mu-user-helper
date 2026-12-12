@@ -59,7 +59,7 @@ fi
 umask 077
 
 caller=${SUDO_USER:-}
-omu_human_users | grep -qx -- "$caller" || omu_die "Run this through sudo, from a person's account."
+grep -qx -- "$caller" < <(omu_human_users) || omu_die "Run this through sudo, from a person's account."
 role="" shell="" full_name="" groups="" name="" delete_home="" pending="" password=""
 
 require_admin() {
@@ -67,7 +67,7 @@ require_admin() {
 }
 
 require_person() {
-  omu_human_users | grep -qx -- "${1:-}" || omu_die "There is no user named ${1:-}."
+  grep -qx -- "${1:-}" < <(omu_human_users) || omu_die "There is no user named ${1:-}."
 }
 
 # Three an hour, counted whether or not they go through.

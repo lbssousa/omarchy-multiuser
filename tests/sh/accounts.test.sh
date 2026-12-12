@@ -85,6 +85,29 @@ test_drop_grants() {
   assert_contains "$T/out" "/etc/sudoers.d/11_bob still names bob"
 }
 
+# A match at the top of a list longer than a pipe holds: grep stops there, and
+# what feeds it is cut short, which under pipefail must not read as no match.
+test_a_match_early_in_a_long_list_counts() {
+  setup
+  set -o pipefail
+  source "$REPO/lib/omarchy-multiuser/common.sh"
+  # shellcheck disable=SC2329  # the library calls it
+  id() { echo "$OMU_ADMIN_GROUP $(seq -s ' ' 100000)"; }
+  omu_is_admin || fail "this session: not an administrator"
+  omu_is_admin owner || fail "owner: not an administrator"
+  # shellcheck disable=SC2329  # the library calls it
+  omu_group_members() { echo owner; seq 100000; }
+  omu_in_group owner docker || fail "not in the group"
+}
+
+test_drop_grants_warns_about_a_long_file() {
+  setup
+  add_user bob 1001
+  { echo 'bob ALL=(ALL) NOPASSWD: /usr/bin/true'; seq -f 'Defaults:user%.0f !lecture' 20000; } >"$T/etc/sudoers.d/50_site"
+  omarchy-mu-accounts drop-grants bob >"$T/out" 2>&1 || fail "exit $?"
+  assert_contains "$T/out" "/etc/sudoers.d/50_site still names bob"
+}
+
 sudo_says() {
   printf '#!/bin/bash\necho "User bob may run the following commands on host:"\ncat <<LIST\n%s\nLIST\n' "$1" >"$T/stubs/sudo"
   chmod +x "$T/stubs/sudo"
