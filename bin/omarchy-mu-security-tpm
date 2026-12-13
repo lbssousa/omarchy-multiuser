@@ -1,0 +1,44 @@
+#!/bin/bash
+
+# omarchy:summary=Turn TPM2 disk unlock on or off, never on while several people's passwords open the disk
+#
+# omarchy-security-tpm (Omarchy after 4.6.1) turns TPM2 unlock on by replacing every
+# passphrase slot on the system disk with one TPM2 password and a recovery key. Where
+# each account's password is its own key slot, that locks everyone else out of the disk
+# and leaves the slot map naming slots that are gone. So Setup › Security › TPM runs
+# this: with more than one person, or once accounts have their own keys
+# (/etc/omarchy-multiuser exists), it refuses to turn it on. Turning it off stays
+# available: that puts a plain passphrase slot back and keeps the slots it doesn't own.
+# Anywhere else it runs omarchy-security-tpm as it is.
+#
+# Usage: omarchy-mu-security-tpm [status]
+
+set -euo pipefail
+
+# shellcheck source=../lib/omarchy-multiuser/common.sh
+source "$(dirname "$(readlink -f "$0")")/../lib/omarchy-multiuser/common.sh"
+# shellcheck source=../lib/omarchy-multiuser/slots.sh
+source "$(dirname "$(readlink -f "$0")")/../lib/omarchy-multiuser/slots.sh"
+
+if (( $# )); then
+  exec omarchy-security-tpm "$@"
+fi
+
+omu_is_admin || omu_die "Only an administrator can change how the system disk unlocks."
+
+people=$(omu_human_users | wc -l)
+if [[ ! -d $OMU_SLOT_DIR ]] && (( people <= 1 )); then
+  exec omarchy-security-tpm
+fi
+
+# Whether it is on is read from Omarchy's saved state, which a restored snapshot can
+# leave behind the disk: matched to the disk first, or a stale "on" would let
+# omarchy-security-tpm offer to turn it on.
+sudo omarchy-luks-tpm2 __reconcile || omu_die "Could not check the system disk's TPM2 state; nothing was changed."
+if omarchy-luks-tpm2 --active; then
+  exec omarchy-security-tpm
+fi
+
+echo "TPM2 disk unlock is off, and can't be turned on here."
+echo "It would replace every password on the system disk with a single one, and this computer's disk opens with each person's own password (Setup › Users)."
+exit 1

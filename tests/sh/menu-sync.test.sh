@@ -67,7 +67,7 @@ test_admin_gates_keep_upstream_conditions() {
     }
     // Entries of a release newer than both (the quattro branch of Omarchy), with the
     // condition they have there; menu-sync leaves them out until they exist.
-    const later = { "setup.security.passwordless-login": undefined }
+    const later = { "setup.security.passwordless-login": undefined, "setup.security.tpm": "omarchy-hw-tpm2" }
     let bad = []
     for (const [id, entry] of Object.entries(block)) {
       const m = /^omarchy-mu-is-admin(?: && (.*))?$/.exec(entry.when || "")

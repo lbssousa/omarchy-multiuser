@@ -16,6 +16,12 @@
 - *Allow SSH Logins* and *Stop SSH Logins*, where that release moves the SSH
   server's entries (*Setup › Security › SSH*), are administrators' entries. The
   rest of the submenu, each person's own SSH keys, is everyone's.
+- *Setup › Security › TPM*, new in that release (omacom/omarchy#22220), is an
+  administrators' entry and runs `omarchy-mu-security-tpm`. Turning TPM2 disk
+  unlock on replaces every password on the system disk with a single one, so it
+  is refused with more than one person, or once accounts have their own keys.
+  Turning it off works as in Omarchy. `omarchy security tpm` in a terminal is
+  still Omarchy's own and doesn't refuse.
 - In a Tiny session, which has no shell, the per-login upkeep
   (`omarchy-mu-login`: menu entries, update icon, lock screen, fingerprint
   invitation) waits for the next full login.
