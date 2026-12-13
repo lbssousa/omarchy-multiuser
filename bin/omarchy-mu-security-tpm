@@ -26,8 +26,8 @@ fi
 
 omu_is_admin || omu_die "Only an administrator can change how the system disk unlocks."
 
-accounts=$(omu_human_users | wc -l)
-if [[ ! -d $OMU_SLOT_DIR ]] && (( accounts <= 1 )); then
+person_count=$(omu_human_users | wc -l)
+if [[ ! -d $OMU_SLOT_DIR ]] && (( person_count <= 1 )); then
   exec omarchy-security-tpm
 fi
 
@@ -42,7 +42,7 @@ if omarchy-luks-tpm2 --active; then
   sudo omarchy-mu-user-helper forget-stale-slots ||
     omu_die "Could not update the records of who has which key; nothing was changed on the disk."
   omarchy-security-tpm
-  if ! omarchy-luks-tpm2 --active && (( accounts > 1 )); then
+  if ! omarchy-luks-tpm2 --active && (( person_count > 1 )); then
     echo
     echo "Anyone whose password doesn't open the disk now needs a new one: Setup › Users › Change Password."
   fi
