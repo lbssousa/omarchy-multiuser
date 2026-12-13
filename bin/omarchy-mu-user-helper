@@ -30,12 +30,14 @@
 #   root-take            caller's password   (administrators): root's password
 #                        becomes the caller's, before its holder leaves wheel
 #   finish               finish a change that stopped part way   (administrators)
+#   forget-stale-slots   drop the records of key slots that are nobody's own any
+#                        more, before TPM2 unlock is turned off   (administrators)
 #
 # Every change is journaled and finished, forward or back, by the next run.
 #
 # Usage: omarchy-mu-user-helper check-new|add …|password <user>|password-self|
 #                               delete <user> [--delete-home]|verify|root-holder|
-#                               root-take|finish
+#                               root-take|finish|forget-stale-slots
 
 set -euo pipefail
 set +x
@@ -202,5 +204,10 @@ case $action in
     require_admin
     omu_slots_finish
     ;;
-  *) omu_die "Usage: omarchy-mu-user-helper check-new|add …|password <user>|password-self|delete <user> [--delete-home]|apps <user>|blocked <user>|adult-check|verify|root-holder|root-take|finish" ;;
+  forget-stale-slots)
+    require_admin
+    omu_slots_finish
+    ! omu_encrypted || omu_forget_stale_slots
+    ;;
+  *) omu_die "Usage: omarchy-mu-user-helper check-new|add …|password <user>|password-self|delete <user> [--delete-home]|apps <user>|blocked <user>|adult-check|verify|root-holder|root-take|finish|forget-stale-slots" ;;
 esac
