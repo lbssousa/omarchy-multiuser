@@ -530,6 +530,41 @@ test_one_account_on_a_disk_a_token_opens_gets_the_login_screen() {
   done
 }
 
+# Omarchy's omarchy-luks-tpm2, saying TPM2 unlock is on ($1 = 0) or off (1).
+tpm_active() {
+  printf '#!/bin/bash\n[[ $1 == --active ]] && exit %s\n' "$1" >"$T/stubs/omarchy-luks-tpm2"
+  chmod +x "$T/stubs/omarchy-luks-tpm2"
+}
+
+# On a TPM-bound disk no password opens a slot by itself: the header's password isn't
+# the owner's here.
+test_a_tpm_bound_disk_says_to_turn_it_off() {
+  setup
+  printf 'owner:login-only-1\n' | chpasswd
+  tpm_active 0
+  printf '%s' "$TPM2_TOKEN" | cryptsetup token import "$T/disk" >/dev/null || fail "no token"
+  helper login-only-1 "$BOB" password bob 2>"$T/err" && fail "gave bob a key"
+  assert_contains "$T/err" "Setup › Security › TPM"
+  assert_not_contains "$T/err" omarchy-drive-password
+  # The same for someone the map already knows.
+  mkdir -p "${map%/*}"; echo "$UUID 0 1000 owner x" >"$map"
+  helper login-only-1 "$BOB" password bob 2>"$T/err" && fail "gave bob a key"
+  assert_contains "$T/err" "Setup › Security › TPM"
+}
+
+test_without_tpm_unlock_a_different_disk_password_is_still_explained() {
+  setup
+  printf 'owner:login-only-1\n' | chpasswd
+  # A state left behind by a disk with no token, then a token that isn't Omarchy's.
+  tpm_active 0
+  helper login-only-1 "$BOB" password bob 2>"$T/err" && fail "gave bob a key"
+  assert_contains "$T/err" omarchy-drive-password
+  tpm_active 1
+  printf '%s' "$TPM2_TOKEN" | cryptsetup token import "$T/disk" >/dev/null || fail "no token"
+  helper login-only-1 "$BOB" password bob 2>"$T/err" && fail "gave bob a key"
+  assert_contains "$T/err" omarchy-drive-password
+}
+
 test_a_token_leaves_the_slot_on_record_to_choose() {
   setup
   give_bob_a_password

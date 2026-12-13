@@ -22,6 +22,9 @@
   is refused with more than one person, or once accounts have their own keys.
   Turning it off works as in Omarchy. `omarchy security tpm` in a terminal is
   still Omarchy's own and doesn't refuse.
+- Adding a person, or changing a password, on a disk bound to the TPM says to
+  turn TPM2 disk unlock off first. It used to suggest `omarchy-drive-password`,
+  which doesn't help there.
 - In a Tiny session, which has no shell, the per-login upkeep
   (`omarchy-mu-login`: menu entries, update icon, lock screen, fingerprint
   invitation) waits for the next full login.

@@ -160,6 +160,18 @@ omu_drive_has_tokens() {
     END { exit !found }' <<<"$dump"
 }
 
+# Omarchy (after 4.6.1) keeps one password on a disk bound to the TPM, in a slot no
+# password opens by itself, so nobody can have a key of their own until that is off.
+# Its saved state can outlive the binding (a restored snapshot): the disk must have a
+# token too.
+omu_drive_tpm_bound() {
+  omu_drive_has_tokens && omarchy-luks-tpm2 --active 2>/dev/null
+}
+
+omu_say_tpm_bound() {
+  omu_say "The system disk's password is bound to this computer's TPM, which leaves no room for a key of each person's own. An administrator has to turn that off first: Setup › Security › TPM, or omarchy security tpm in a terminal."
+}
+
 # 0 when the slot holds a key, 1 when it doesn't, 2 when the disk can't be read.
 omu_slot_enabled() {
   local slots
@@ -406,6 +418,8 @@ omu_authenticate() {
     omu_slot_opens "$password" "$mapped" || status=$?
     if (( status == 0 )); then
       return 0
+    elif omu_drive_tpm_bound; then
+      omu_say_tpm_bound
     elif (( status == 2 )); then
       sleep "$OMU_REFUSAL_DELAY"
       omu_say "That isn't the password that unlocks this computer for $caller."
@@ -421,7 +435,10 @@ omu_authenticate() {
     return 1
   fi
   slot=$(omu_slot_of "$password") || status=$?
-  if (( status == 2 )); then
+  if (( status == 2 )) && omu_drive_tpm_bound; then
+    omu_say_tpm_bound
+    return 1
+  elif (( status == 2 )); then
     omu_say "$caller's password doesn't open the system disk. Make them the same first: run omarchy-drive-password in a terminal and give the disk $caller's login password."
     return 1
   elif (( status != 0 )); then
