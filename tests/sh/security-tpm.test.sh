@@ -22,6 +22,7 @@ case $1 in
     if [[ -f $T/on-disk ]]; then touch "$T/active"; else rm -f "$T/active"; fi ;;
 esac
 STUB
+  printf '#!/bin/bash\necho "helper $*" >>"$T/calls"\n[[ ! -f $T/helper-fails ]]\n' >"$T/stubs/omarchy-mu-user-helper"
   printf '#!/bin/bash\ncat "$T/groups"\n' >"$T/stubs/id"
   printf '#!/bin/bash\ncat "$T/passwd"\n' >"$T/stubs/getent"
   chmod +x "$T/stubs/"*
@@ -69,7 +70,28 @@ test_turning_it_off_stays_available() {
   people owner ana
   touch "$T/active" "$T/on-disk"
   run || fail "exit $?: $(cat "$T/out")"
-  assert_contains "$T/calls" "security-tpm "
+  # The stale records go before the slot comes back.
+  assert_eq "$(grep -v luks-tpm2 "$T/calls" | paste -sd,)" "helper forget-stale-slots,security-tpm "
+  assert_not_contains "$T/out" "Change Password"
+}
+
+test_turning_it_off_says_who_needs_a_new_password() {
+  setup
+  managed
+  people owner ana
+  touch "$T/active" "$T/on-disk"
+  printf '#!/bin/bash\nrm "$T/active"\n' >"$T/stubs/omarchy-security-tpm"
+  run || fail "exit $?: $(cat "$T/out")"
+  assert_contains "$T/out" "Change Password"
+}
+
+test_records_that_cannot_be_updated_stop_turning_it_off() {
+  setup
+  managed
+  people owner ana
+  touch "$T/active" "$T/on-disk" "$T/helper-fails"
+  refused
+  assert_contains "$T/out" "nothing was changed on the disk"
 }
 
 # The state says on but the disk doesn't: Omarchy's command would offer to turn it on.

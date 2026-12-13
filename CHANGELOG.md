@@ -25,6 +25,12 @@
 - Adding a person, or changing a password, on a disk bound to the TPM says to
   turn TPM2 disk unlock off first. It used to suggest `omarchy-drive-password`,
   which doesn't help there.
+- Fixed: turning Omarchy's TPM2 disk unlock on and off again in a terminal, with
+  more than one person, could start the computer in someone else's desktop. It
+  rearranges the disk's key slots, so one person's password could end up in the
+  slot recorded as another's. The computer now shows the login screen when a
+  recorded slot is gone from the disk, and *Setup › Security › TPM* drops the
+  records of slots that are gone before it turns TPM2 unlock off.
 - In a Tiny session, which has no shell, the per-login upkeep
   (`omarchy-mu-login`: menu entries, update icon, lock screen, fingerprint
   invitation) waits for the next full login.

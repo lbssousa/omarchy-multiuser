@@ -12,6 +12,8 @@ OMU_ROOT_HOLDER=$OMU_SLOT_DIR/root
 # What omarchy-mu-luks-enroll recorded before each slot had to be the login password.
 OMU_SLOT_LEGACY=$OMU_SLOT_DIR/luks-slots
 OMU_SLOT_JOURNAL=${OMU_SLOT_JOURNAL:-$OMU_STATE_DIR/password-journal}
+# Where Omarchy keeps the state of its TPM2 disk unlock (omarchy-luks-tpm2).
+OMU_TPM_STATE=${OMU_TPM_STATE:-$OMU_ROOT/var/lib/omarchy/tpm2}
 OMU_SLOT_RECORD=${OMU_SLOT_RECORD:-$OMU_ROOT/run/omarchy-multiuser/luks-slot}
 OMU_RATE_DIR=${OMU_RATE_DIR:-$OMU_ROOT/run/omarchy-multiuser/rate}
 OMU_LIFECYCLE_DISPATCH=${OMU_LIFECYCLE_DISPATCH:-/usr/bin/omarchy-lifecycle-dispatch}
@@ -301,13 +303,37 @@ omu_legacy_remove() {
   awk -v user="$1" '$1 != user' "$OMU_SLOT_LEGACY" | omu_durable_write "$OMU_SLOT_LEGACY"
 }
 
+# Drops the records of slots that are nobody's own key any more: gone from the disk,
+# or held by a token (the TPM's password, a recovery key). Run before Omarchy turns
+# TPM2 unlock off, which puts the disk's password in the first free slot, perhaps one
+# the map still gives to someone else. A turn-off that stopped part way may have
+# filled that slot already; Omarchy's state names it.
+omu_forget_stale_slots() {
+  local metadata own adding="" file
+  # Nothing is dropped on a header that can't be read.
+  metadata=$(cryptsetup luksDump --dump-json-metadata "$OMU_DRIVE") || return 1
+  [[ ! -f $OMU_TPM_STATE ]] || adding=$(sed -n 's/^DISABLE_SLOT=//p' "$OMU_TPM_STATE") || return 1
+  own=$(jq -r --arg adding "$adding" '
+    ([(.tokens // {})[] | .keyslots[]?] + [$adding]) as $taken |
+    .keyslots | keys - $taken | join(",")' <<<"$metadata") || return 1
+  for file in "$OMU_SLOT_MAP" "$OMU_SLOT_LEGACY"; do
+    [[ -f $file ]] || continue
+    # Both keep the slot second.
+    awk -v own=",$own," 'index(own, "," $2 ",")' "$file" | omu_durable_write "$file" || return 1
+  done
+}
+
 # The map is trusted only whole: every line for this disk, no slot or account
-# twice, every account still there under its uid.
+# twice, every slot still on the disk, every account still there under its uid.
+# A slot gone means something else rearranged them, and the rest may have been
+# given to another password (Omarchy's TPM2 unlock, turned on and off again).
 omu_map_valid() {
-  local uuid slot uid user fp
+  local uuid slot uid user fp enabled
   local -A slots=() names=()
+  enabled=$(omu_drive_slots) || return 1
   while read -r uuid slot uid user fp; do
     [[ $uuid == "$OMU_UUID" && $slot =~ ^[0-9]+$ && -n $fp ]] || return 1
+    [[ ,$enabled, == *",$slot,"* ]] || return 1
     [[ -z ${slots[$slot]:-} && -z ${names[$user]:-} ]] || return 1
     [[ $(getent passwd "$user" | cut -d: -f3) == "$uid" ]] || return 1
     slots[$slot]=1

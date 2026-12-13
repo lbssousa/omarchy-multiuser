@@ -509,6 +509,62 @@ test_a_broken_map_shows_the_login_screen() {
   assert_login_screen
 }
 
+# What turning TPM2 unlock on and off in a terminal leaves: one slot gone, and the
+# owner's password in the one the map gives to bob.
+test_a_map_naming_a_slot_that_is_gone_shows_the_login_screen() {
+  setup
+  give_bob_a_password
+  cryptsetup luksKillSlot -q "$T/disk" 0 </dev/null || fail "kill"
+  record "$UUID" 1
+  select_login
+  assert_login_screen
+}
+
+forget() { omarchy-mu-user-helper forget-stale-slots </dev/null 2>"$T/err"; }
+
+test_stale_slots_are_forgotten() {
+  setup
+  give_bob_a_password
+  forget || fail "$(cat "$T/err")"
+  assert_eq "$(awk '{print $2, $4}' "$map" | sort | paste -sd,)" "0 owner,1 bob" "nothing stale"
+  # Gone, in both records.
+  cryptsetup luksKillSlot -q "$T/disk" 1 </dev/null || fail "kill"
+  echo "ana 1" >"$T/etc/omarchy-multiuser/luks-slots"
+  forget || fail "$(cat "$T/err")"
+  assert_eq "$(awk '{print $2, $4}' "$map")" "0 owner"
+  assert_eq "$(cat "$T/etc/omarchy-multiuser/luks-slots")" ""
+  # Held by the TPM's token.
+  printf '%s' "$TPM2_TOKEN" | cryptsetup token import "$T/disk" >/dev/null || fail "no token"
+  forget || fail "$(cat "$T/err")"
+  assert_eq "$(cat "$map")" ""
+}
+
+test_the_slot_an_unfinished_turn_off_filled_is_forgotten() {
+  setup
+  give_bob_a_password
+  mkdir -p "$T/var/lib/omarchy"; printf 'UUID=%s\nSLOT=3\nDISABLE_SLOT=1\n' "$UUID" >"$T/var/lib/omarchy/tpm2"
+  forget || fail "$(cat "$T/err")"
+  assert_eq "$(awk '{print $2, $4}' "$map")" "0 owner"
+}
+
+test_an_unreadable_disk_forgets_nothing() {
+  setup
+  give_bob_a_password
+  cp "$map" "$T/before"
+  # The drive is found, its header can't be dumped.
+  printf '#!/bin/bash\n[[ " $* " != *" luksDump "* ]] || exit 1\nexec %q "$@"\n' "$(command -v cryptsetup)" >"$T/stubs/cryptsetup"
+  chmod +x "$T/stubs/cryptsetup"
+  forget && fail "went ahead"
+  cmp -s "$map" "$T/before" || fail "the map changed"
+}
+
+test_only_administrators_forget_slots() {
+  setup
+  give_bob_a_password
+  SUDO_USER=bob forget && fail "bob did"
+  assert_contains "$T/err" "administrator"
+}
+
 test_one_account_on_an_encrypted_disk_is_logged_in() {
   setup
   sed -i '/^bob:/d' "$T/etc/passwd"

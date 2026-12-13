@@ -36,7 +36,17 @@ fi
 # omarchy-security-tpm offer to turn it on.
 sudo omarchy-luks-tpm2 __reconcile || omu_die "Could not check the system disk's TPM2 state; nothing was changed."
 if omarchy-luks-tpm2 --active; then
-  exec omarchy-security-tpm
+  # Turned on in a terminal, it has wiped people's slots. The password that comes
+  # back may land in one the slot map still gives to someone else, and the computer
+  # would start in their desktop: those records go first.
+  sudo omarchy-mu-user-helper forget-stale-slots ||
+    omu_die "Could not update the records of who has which key; nothing was changed on the disk."
+  omarchy-security-tpm
+  if ! omarchy-luks-tpm2 --active && (( people > 1 )); then
+    echo
+    echo "Anyone whose password doesn't open the disk now needs a new one: Setup › Users › Change Password."
+  fi
+  exit
 fi
 
 echo "TPM2 disk unlock is off, and can't be turned on here."
