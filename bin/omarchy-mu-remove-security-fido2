@@ -2,7 +2,7 @@
 
 # omarchy:summary=Remove your FIDO2 keys from sudo and polkit (per user)
 #
-# Fork of omarchy-remove-security-fido2 (upstream/bin). Upstream drops the PAM
+# Fork of omarchy-security-fido2 --disable (upstream/bin). Upstream drops the PAM
 # lines, /etc/fido2 and the packages for everyone. Here a user removes only
 # their own line of the shared authfile; the machine-wide teardown happens
 # only for an admin, and only once no user has a key left (or with --all,

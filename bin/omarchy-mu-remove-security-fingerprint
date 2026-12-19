@@ -2,7 +2,7 @@
 
 # omarchy:summary=Remove your fingerprints from sudo, polkit, and lock screen (per user)
 #
-# Fork of omarchy-remove-security-fingerprint (upstream/bin). Upstream strips
+# Fork of omarchy-security-fingerprint --disable (upstream/bin). Upstream strips
 # the PAM lines and drops fprintd for everyone. Here a user deletes only their
 # own prints (fprintd allows that without root) and omarchy-mu-apply-lock
 # keeps the lock screen's fingerprint PAM while anyone else still has prints.

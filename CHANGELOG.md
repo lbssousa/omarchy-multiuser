@@ -1,5 +1,40 @@
 # Changelog
 
+## Unreleased
+
+- Resynced with Omarchy's `quattro` (the release after 4.6.1). Its
+  `omarchy-update` asks for the password again when the update's
+  authorization runs out, pauses the keyring's WKD sync while packages
+  install, and `omarchy-migrate` re-authorizes before migrating; administrators
+  get them unchanged through `omarchy-mu-update`. *Reboot into Tiny* (Ctrl on
+  Reboot) stays everyone's: Tiny is each person's own, armed in their home
+  and taken at their own login, and Reboot was already open to all.
+- Follows Omarchy's `omarchy-security-*` commands, which replace the
+  `omarchy-setup-security-*` and `omarchy-remove-security-*` ones the per-user
+  forks started from (omacom/omarchy#21459). Setup and removal work as before;
+  the `omarchy-mu-*` commands keep their names.
+- *Allow SSH Logins* and *Stop SSH Logins*, where that release moves the SSH
+  server's entries (*Setup › Security › SSH*), are administrators' entries. The
+  rest of the submenu, each person's own SSH keys, is everyone's.
+- *Setup › Security › TPM*, new in that release (omacom/omarchy#22220), is an
+  administrators' entry and runs `omarchy-mu-security-tpm`. Turning TPM2 disk
+  unlock on replaces every password on the system disk with a single one, so it
+  is refused with more than one person, or once accounts have their own keys.
+  Turning it off works as in Omarchy. `omarchy security tpm` in a terminal is
+  still Omarchy's own and doesn't refuse.
+- Adding a person, or changing a password, on a disk bound to the TPM says to
+  turn TPM2 disk unlock off first. It used to suggest `omarchy-drive-password`,
+  which doesn't help there.
+- Fixed: turning Omarchy's TPM2 disk unlock on and off again in a terminal, with
+  more than one person, could start the computer in someone else's desktop. It
+  rearranges the disk's key slots, so one person's password could end up in the
+  slot recorded as another's. The computer now shows the login screen when a
+  recorded slot is gone from the disk, and *Setup › Security › TPM* drops the
+  records of slots that are gone before it turns TPM2 unlock off.
+- In a Tiny session, which has no shell, the per-login upkeep
+  (`omarchy-mu-login`: menu entries, update icon, lock screen, fingerprint
+  invitation) waits for the next full login.
+
 ## 0.20.0 (2026-12-19)
 
 - **Coming back through greetd's login screen asks for the password once.** A
@@ -11,7 +46,6 @@
   never for the automatic login, and the lock still opens only after it was
   left through Switch user and once its session is back on screen. Suggested by
   dcoffline in omacom/omarchy#532.
-
 - Fixed: checks that look someone up in a list (is this a person's account, an
   administrator, a member of the group) could miss a match near the top of a
   long one. `grep` stops at the first match, and under `pipefail` the list

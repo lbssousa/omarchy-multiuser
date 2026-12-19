@@ -12,8 +12,8 @@ points the Omarchy menu at them.
 | One password opens the disk, logs in and is root's | **Each person's password is their own LUKS key slot**: typing it at the disk prompt or the login screen says who they are |
 | Greeter: a password box for the last user | A password box that **finds the account**: no list, no username (`omarchy-mu-login-match`) |
 | Autologin of the owner, for good on encrypted installs | One automatic login, at that boot, for **whoever opened the disk** (`omarchy-mu-login-select`); the login screen any other time |
-| `omarchy-setup-security-fido2` writes `/etc/fido2/fido2` for one user and refuses a second | Each user adds their own line (`omarchy-mu-setup-security-fido2`); several keys per user |
-| `omarchy-remove-security-{fido2,fingerprint}` tear PAM and packages down for everyone | Each user removes their own keys/prints; machine-wide teardown only when nobody has any left |
+| `omarchy-security-fido2` (`omarchy-setup-security-fido2` up to 4.6.1) writes `/etc/fido2/fido2` for one user and refuses a second | Each user adds their own line (`omarchy-mu-setup-security-fido2`); several keys per user |
+| `omarchy-security-{fido2,fingerprint} --disable` (`omarchy-remove-security-*` up to 4.6.1) tear PAM and packages down for everyone | Each user removes their own keys/prints; machine-wide teardown only when nobody has any left |
 | `omarchy-apply-lock` drops fingerprint unlock if *the caller* has no prints | Kept while *any* user has prints (`omarchy-mu-apply-lock`, re-run by a path unit) |
 | Migrations stall for users outside `wheel` | Run what they can, privileged parts gated on an admin's run (`omarchy-mu-migrate`) |
 | Root has the owner's password; ISO installs grant the owner sudo by name | Root's password follows its holder, an administrator, and passes to whoever removes them; sudo grants by name or UID removed with the account |
@@ -110,6 +110,15 @@ What it costs:
   it through Plymouth and the console on real installs; a wrong copy here could stop the
   disk from opening, so keep a live USB at hand the first time. Each slot also adds a key
   derivation, about a second, to a wrong password at the disk prompt.
+- **No TPM2 disk unlock.** Omarchy's (*Setup › Security › TPM*, after 4.6.1) keeps one
+  password on the disk and removes the rest, so with more than one person, or once
+  accounts have their own keys, the menu (`omarchy-mu-security-tpm`) only turns it off.
+  Don't turn it on with `omarchy security tpm` in a terminal: that one doesn't refuse,
+  and everyone else's password stops opening the disk. If that happened, turn it off
+  from the menu, then give each of the others a new password (*Setup › Users › Change
+  Password*). If it was turned off in a terminal too, the computer starts at the login
+  screen and passwords can't be changed until the old records are out of the way:
+  `sudo mv /etc/omarchy-multiuser/slots /etc/omarchy-multiuser/slots.old`, then the same.
 - **Accounts SDDM doesn't list can't log in here** (UIDs outside `MinimumUid`..`MaximumUid`,
   or on directory accounts): use a text console.
 - **Apple Silicon** refuses a second person's slot until its boot package records them,
@@ -457,7 +466,7 @@ prompt, SDDM, greetd, Switch user) on a real Omarchy without touching yours,
 
 ## Upstream
 
-`upstream/` holds the Omarchy 4.6.0rc4 files the forks start from, and
+`upstream/` holds the Omarchy files the forks start from (`quattro` after 4.6.1), and
 `upstream/MAP` pairs them, the greetd side (`greeter/`, from
 `default/splash/greeter`, `greeter.lua` and `ui/greeter.qml`) included. The
 SDDM theme and `omarchy-mu-sddm-sync` keep their 4.6.0rc1 bases

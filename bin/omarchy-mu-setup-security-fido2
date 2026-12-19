@@ -2,7 +2,7 @@
 
 # omarchy:summary=Register your FIDO2 key for sudo and polkit (per user)
 #
-# Fork of omarchy-setup-security-fido2 (upstream/bin) for machines with more
+# Fork of omarchy-security-fido2 (upstream/bin) for machines with more
 # than one user. Upstream writes /etc/fido2/fido2 for whoever runs it and stops
 # when the file exists, so only the first user can ever register. Here:
 #
