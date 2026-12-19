@@ -287,6 +287,7 @@ test_a_password_whose_owner_has_a_desktop_unlocks_it() {
   login_unlock auth bob || fail "auth: exit $?"
   assert_eq "$(cat "$(notes)/$W")" "4242 bob"
   assert_eq "$(stat -c %a "$(notes)")" 700
+  assert_eq "$(stat -c %a "$(notes)/..")" 755
   assert_eq "$(stat -c %a "$(notes)/$W")" 600
   login_unlock account bob || fail "account: exit $?"
   assert_eq "$(cat "$T/calls")" "loginctl unlock-session 4"
@@ -339,7 +340,7 @@ test_notes_of_finished_attempts_go_away() {
   setup
   switch_stubs
   worker_started 4242
-  mkdir -p -m 700 "$(notes)"
+  mkdir -p "$(notes)"
   echo "1 bob" >"$(notes)/999999999"
   echo "x" >"$(notes)/strange"
   login_unlock auth owner

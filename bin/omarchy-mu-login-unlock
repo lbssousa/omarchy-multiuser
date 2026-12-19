@@ -56,7 +56,10 @@ started() {
 case ${PAM_TYPE:-} in
 auth)
   [[ ! -L $dir ]] || exit 0
-  mkdir -p -m 700 "$dir" 2>/dev/null || exit 0
+  # The parent as the rest of the package makes it (the greeter reads files
+  # there), not with this script's umask; the notes' own directory root's alone.
+  (umask 022 && mkdir -p "${dir%/*}") 2>/dev/null || exit 0
+  [[ -d $dir ]] || mkdir -m 700 "$dir" 2>/dev/null || exit 0
   # Notes of attempts whose worker is gone (a wrong password, another account's).
   for note in "$dir"/*; do
     [[ -f $note && $note != *.new.* ]] || continue
