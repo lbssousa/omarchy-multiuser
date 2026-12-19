@@ -110,6 +110,15 @@ What it costs:
   it through Plymouth and the console on real installs; a wrong copy here could stop the
   disk from opening, so keep a live USB at hand the first time. Each slot also adds a key
   derivation, about a second, to a wrong password at the disk prompt.
+- **No TPM2 disk unlock.** Omarchy's (*Setup › Security › TPM*, after 4.6.1) keeps one
+  password on the disk and removes the rest, so with more than one person, or once
+  accounts have their own keys, the menu (`omarchy-mu-security-tpm`) only turns it off.
+  Don't turn it on with `omarchy security tpm` in a terminal: that one doesn't refuse,
+  and everyone else's password stops opening the disk. If that happened, turn it off
+  from the menu, then give each of the others a new password (*Setup › Users › Change
+  Password*). If it was turned off in a terminal too, the computer starts at the login
+  screen and passwords can't be changed until the old records are out of the way:
+  `sudo mv /etc/omarchy-multiuser/slots /etc/omarchy-multiuser/slots.old`, then the same.
 - **Accounts SDDM doesn't list can't log in here** (UIDs outside `MinimumUid`..`MaximumUid`,
   or on directory accounts): use a text console.
 - **Apple Silicon** refuses a second person's slot until its boot package records them,
