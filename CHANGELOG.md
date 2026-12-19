@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.20.0 (2026-12-19)
 
 - **Coming back through greetd's login screen asks for the password once.** A
   password whose owner already has a desktop went back to it, and that
