@@ -1,14 +1,20 @@
 #%PAM-1.0
 # omarchy-multiuser: the sessions greetd starts, from the login screen and as the
 # one automatic login (omarchy-mu-login-select names this service in greetd's
-# configuration). Omarchy's own omarchy-login, with two steps of ours around it:
+# configuration). Omarchy's own omarchy-login, with steps of ours around it:
 #
 # - omarchy-mu-login-match ends an attempt whose password is another account's,
 #   so the login screen trying each account in turn costs neither pam_unix's
 #   delay nor a failed-login strike (greetd skips auth for the automatic login);
+# - omarchy-mu-login-unlock notes, first in auth, that the attempt authenticates,
+#   and after the account checks unlocks the desktop the login screen goes back
+#   to for a password whose owner already has one (only after a password: the
+#   automatic login leaves no note), as SDDM did;
 # - omarchy-mu-login-last notes who logged in, for the login screen to try first.
+auth      optional  pam_exec.so quiet /usr/bin/omarchy-mu-login-unlock
 auth      [success=die default=ignore]  pam_exec.so quiet expose_authtok /usr/bin/omarchy-mu-login-match
 auth      include   omarchy-login
 account   include   omarchy-login
+account   optional  pam_exec.so quiet /usr/bin/omarchy-mu-login-unlock
 session   include   omarchy-login
 session   optional  pam_exec.so quiet /usr/bin/omarchy-mu-login-last

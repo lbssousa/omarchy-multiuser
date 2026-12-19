@@ -164,7 +164,7 @@ login screen asks for one person's password. With greetd, this package:
   the password alone finding the account, last login first (noted by
   `omarchy-mu-login-last`), one greetd session after another. The sessions run
   under `/etc/pam.d/omarchy-mu-login`, with `omarchy-mu-login-match` first, as in
-  SDDM's stack. An empty Enter tries nobody.
+  SDDM's stack, and `omarchy-mu-login-unlock` (below). An empty Enter tries nobody.
 - **Keeps the power keys** along the bottom, by click or F key, with the same
   confirmation as on SDDM, shown under the field. The greeter runs as the
   `greeter` user, so a polkit rule lets that user's local, active session
@@ -203,9 +203,15 @@ login screen asks for one person's password. With greetd, this package:
   asked, if the closed console is still the one on screen. A session started
   there keeps the console until it logs out.
 - **A password whose owner already has a desktop goes back to it**, from either
-  login screen, rather than start a second one for the same person. That desktop's
-  lock then asks for the password again: the login screen runs as the `greeter`
-  user, which can't unlock someone else's session, unlike SDDM.
+  login screen, rather than start a second one for the same person, and opens it
+  without asking for the password a second time, as SDDM did. The login screen
+  runs as the `greeter` user, which can't unlock someone else's session, so root
+  does it, in the PAM stack: `omarchy-mu-login-unlock` notes in `auth` that the
+  attempt authenticates, and in `account`, which greetd reaches only after a
+  right password, asks logind to unlock that person's desktop on seat0. The
+  automatic login, which greetd lets through without authenticating, leaves no
+  note and unlocks nothing; the lock acts on logind's unlock only after it was
+  left for the login screen (Switch user), and once its session is on screen.
 
 ## Who can do what
 

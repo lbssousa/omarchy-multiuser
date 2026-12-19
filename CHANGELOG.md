@@ -1,6 +1,16 @@
 # Changelog
 
-## Unreleased
+## 0.20.0 (2026-12-19)
+
+- **Coming back through greetd's login screen asks for the password once.** A
+  password whose owner already has a desktop went back to it, and that
+  desktop's lock asked for the password again, since the login screen's
+  `greeter` user can't unlock someone else's session. Now root unlocks it from
+  greetd's PAM stack (`omarchy-mu-login-unlock`, in `/etc/pam.d/omarchy-mu-login`),
+  as SDDM did: only for an attempt that authenticated with the right password,
+  never for the automatic login, and the lock still opens only after it was
+  left through Switch user and once its session is back on screen. Suggested by
+  dcoffline in omacom/omarchy#532.
 
 - Resynced with Omarchy's `quattro` (the release after 4.6.1). Its
   `omarchy-update` asks for the password again when the update's
