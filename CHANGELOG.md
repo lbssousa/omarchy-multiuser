@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.21.0 (2026-12-19)
 
 - Resynced with Omarchy's `quattro` (the release after 4.6.1). Its
   `omarchy-update` asks for the password again when the update's
