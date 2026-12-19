@@ -76,8 +76,9 @@ Item {
   // The action waiting for a confirmation, or null. Here rather than in the
   // view: each screen has its own, and all of them have to show the question.
   property var pendingLockAction: null
-  // Left for the login screen: SDDM asks logind to unlock this session once the
-  // user has given it their password there. Only then does the lock listen, so
+  // Left for the login screen: SDDM, or under greetd omarchy-mu-login-unlock from
+  // its PAM stack, asks logind to unlock this session once the user has given it
+  // their password there. Only then does the lock listen, so
   // logind's word never opens a lock nobody left through the login screen.
   property bool awaitingGreeterUnlock: false
   property double lastSwitchUserMs: 0
@@ -1074,7 +1075,7 @@ Item {
     }
   }
 
-  // SDDM asks for the unlock a moment before it switches back here. A lock that
+  // The login screen asks for the unlock a moment before it switches back here. A lock that
   // ended before that would stay on the screen: the compositor can't draw without
   // the displays, and nothing asks it to redraw once it has them. If the session
   // doesn't come back, that password was for a moment that has passed: it stays

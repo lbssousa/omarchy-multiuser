@@ -27,6 +27,10 @@ OMU_SDDM_STATE=${OMU_SDDM_STATE:-$OMU_ROOT/var/lib/sddm/state.conf}
 OMU_LOGIN_TICKET=${OMU_LOGIN_TICKET:-$OMU_ROOT/run/omarchy-multiuser/login-once}
 OMU_LOGIN_TICKET_TTL=${OMU_LOGIN_TICKET_TTL:-60}
 OMU_BOOT_ID=${OMU_BOOT_ID:-$OMU_ROOT/proc/sys/kernel/random/boot_id}
+OMU_PROC=${OMU_PROC:-$OMU_ROOT/proc}
+# Notes omarchy-mu-login-unlock leaves in greetd's auth stack for its account
+# stack, one per attempt, named after greetd's worker. Root's alone.
+OMU_LOGIN_AUTH_DIR=${OMU_LOGIN_AUTH_DIR:-$OMU_ROOT/run/omarchy-multiuser/authenticated}
 OMU_SDDM_THEMES=${OMU_SDDM_THEMES:-$OMU_ROOT/usr/share/sddm/themes}
 # greetd (Omarchy after 4.6): the configuration omarchy-mu-login-select writes at
 # every greetd start, which our greetd.service drop-in runs it with, in place of
