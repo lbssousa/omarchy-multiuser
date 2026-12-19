@@ -1,0 +1,85 @@
+#!/bin/bash -p
+
+# omarchy:summary=Unlock the desktop a password at the login screen goes back to, from greetd's PAM stack
+# omarchy:hidden=true
+#
+# A password whose owner already has a desktop takes the login screen back to it
+# (greeter/greeter.qml) instead of starting a second one. Under SDDM, SDDM itself
+# then asked logind to unlock that session; greetd doesn't, and the greeter user
+# may not unlock someone else's session, so the lock asked for the password a
+# second time. This does what SDDM did, as root, from omarchy-mu-login, the PAM
+# service of the sessions greetd starts (etc/pam.d/omarchy-mu-login):
+#
+#   auth     first in the stack: notes that this attempt authenticates (greetd's
+#            worker process, by its PID and start time, and the account);
+#   account  after the account checks: if the note is there, the password was
+#            right (greetd checks the account only after authentication
+#            succeeded) and this unlocks that person's desktop on seat0.
+#
+# greetd checks the account for the automatic login too, without authenticating:
+# no note was left then, so nothing is unlocked. The lock (shell/lock) acts on
+# logind's unlock only after it was left for the login screen, and only once its
+# session is back on screen. Nothing this does can stop a login.
+
+set -uo pipefail
+set +x
+# PAM runs this as root with PAM's environment: common.sh drops the OMU_*
+# overrides then (PAM_TYPE is set), and PATH is fixed before anything runs.
+(( EUID != 0 )) || PATH=/usr/local/sbin:/usr/local/bin:/usr/bin
+# shellcheck source=../lib/omarchy-multiuser/security.sh
+source "$(dirname "$(readlink -f "$0")")/../lib/omarchy-multiuser/security.sh" || exit 0
+omu_harden "$0" "$@"
+umask 077
+
+# shellcheck source=../lib/omarchy-multiuser/common.sh
+source "$(dirname "$(readlink -f "$0")")/../lib/omarchy-multiuser/common.sh" || exit 0
+
+(( EUID == 0 )) || [[ -n $OMU_ROOT ]] || exit 0
+user=${PAM_USER:-}
+[[ $user =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || exit 0
+
+dir=$OMU_LOGIN_AUTH_DIR
+# pam_exec starts this from greetd's worker for the attempt: the same process
+# authenticates and then checks the account.
+worker=$PPID
+
+# The worker's start time (field 22 of its stat), so a note left by an attempt
+# that failed is never taken for a later process given the same PID.
+started() {
+  local stat fields
+  stat=$(cat -- "$OMU_PROC/$1/stat" 2>/dev/null) || return 1
+  read -r -a fields <<<"${stat##*) }"
+  [[ ${fields[19]:-} =~ ^[0-9]+$ ]] || return 1
+  echo "${fields[19]}"
+}
+
+case ${PAM_TYPE:-} in
+auth)
+  [[ ! -L $dir ]] || exit 0
+  mkdir -p -m 700 "$dir" 2>/dev/null || exit 0
+  # Notes of attempts whose worker is gone (a wrong password, another account's).
+  for note in "$dir"/*; do
+    [[ -f $note && $note != *.new.* ]] || continue
+    read -r start _ <"$note" 2>/dev/null || start=""
+    pid=${note##*/}
+    [[ $pid =~ ^[0-9]+$ && -n $start && $(started "$pid") == "$start" ]] || rm -f "$note"
+  done
+  start=$(started "$worker") || exit 0
+  printf '%s %s\n' "$start" "$user" | omu_atomic_write "$dir/$worker" 600 2>/dev/null
+  ;;
+account)
+  note=$dir/$worker
+  [[ -f $note && ! -L $note ]] || exit 0
+  read -r start noted <"$note" 2>/dev/null || exit 0
+  rm -f "$note"
+  [[ -n $start && $start == "$(started "$worker")" && $noted == "$user" ]] || exit 0
+  grep -qxF -- "$user" < <(omu_human_users) || exit 0
+  # The desktop the login screen goes back to: its first on seat0.
+  session=$(timeout 5 loginctl list-sessions --json=short 2>/dev/null |
+    jq -r --arg user "$user" \
+      'first(.[] | select(.user == $user and .seat == "seat0" and .class == "user") | .session) // empty' 2>/dev/null)
+  [[ $session =~ ^[A-Za-z0-9]+$ ]] || exit 0
+  timeout 5 loginctl unlock-session "$session" >/dev/null 2>&1
+  ;;
+esac
+exit 0

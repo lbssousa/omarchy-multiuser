@@ -3,7 +3,8 @@
 # shellcheck disable=SC2016  # the stubs' code runs in the stubs, not in this shell
 # The login screen under greetd (Omarchy after 4.6): the configuration
 # omarchy-mu-login-select writes at every greetd start, apart from the automatic
-# login (slots.test.sh), and omarchy-mu-login-last, which notes who logged in.
+# login (slots.test.sh), omarchy-mu-login-last, which notes who logged in, and
+# omarchy-mu-login-unlock, which unlocks the desktop a password goes back to.
 # shellcheck source=lib.sh
 source "$(dirname "$0")/lib.sh"
 # shellcheck source=user-stubs.sh
@@ -261,6 +262,109 @@ test_closing_leaves_the_screen_alone_once_someone_went_elsewhere() {
   assert_eq "$(cat "$T/calls")" ""
   assert_no_file "$(return_file 3)"
   if omarchy-mu-greetd-return 1; then fail "took console 1"; fi
+}
+
+# --- omarchy-mu-login-unlock -------------------------------------------------------
+
+# greetd's worker is the test's own shell (the helper's parent), whose stat says
+# it started at $1. $W is its PID ($BASHPID would be a command substitution's).
+worker_started() {
+  W=$BASHPID
+  mkdir -p "$T/proc/$W"
+  printf '%s (greetd) S %s %s\n' "$W" "$(seq -s ' ' 4 21)" "$1" >"$T/proc/$W/stat"
+}
+login_unlock() { PAM_TYPE=$1 PAM_USER=$2 omarchy-mu-login-unlock; }
+notes() { echo "$T/run/omarchy-multiuser/authenticated"; }
+desktops() {
+  printf '[{"session":"c1","user":"greeter","seat":"seat0","class":"greeter"},{"session":"7","user":"bob","seat":null,"class":"user"},{"session":"4","user":"bob","seat":"seat0","class":"user"},{"session":"5","user":"owner","seat":"seat0","class":"user"}]\n' >"$T/sessions"
+}
+
+test_a_password_whose_owner_has_a_desktop_unlocks_it() {
+  setup
+  switch_stubs
+  desktops
+  worker_started 4242
+  login_unlock auth bob || fail "auth: exit $?"
+  assert_eq "$(cat "$(notes)/$W")" "4242 bob"
+  assert_eq "$(stat -c %a "$(notes)")" 700
+  assert_eq "$(stat -c %a "$(notes)/$W")" 600
+  login_unlock account bob || fail "account: exit $?"
+  assert_eq "$(cat "$T/calls")" "loginctl unlock-session 4"
+  assert_no_file "$(notes)/$W"
+}
+
+test_the_automatic_login_unlocks_nothing() {
+  setup
+  switch_stubs
+  desktops
+  worker_started 4242
+  # greetd checks the account without authenticating.
+  login_unlock account bob || fail "exit $?"
+  assert_eq "$(cat "$T/calls")" ""
+}
+
+test_a_note_counts_once_and_only_for_its_own_attempt() {
+  setup
+  switch_stubs
+  desktops
+  worker_started 4242
+  login_unlock auth bob
+  # Another process given the same PID later.
+  worker_started 9999
+  login_unlock account bob || fail "exit $?"
+  assert_eq "$(cat "$T/calls")" ""
+  assert_no_file "$(notes)/$W"
+  # The note of one account doesn't unlock another's desktop.
+  login_unlock auth bob
+  login_unlock account owner
+  assert_eq "$(cat "$T/calls")" ""
+  # Used once.
+  login_unlock auth owner
+  login_unlock account owner
+  login_unlock account owner
+  assert_eq "$(cat "$T/calls")" "loginctl unlock-session 5"
+}
+
+test_only_a_desktop_on_this_seat_is_unlocked() {
+  setup
+  switch_stubs
+  printf '[{"session":"7","user":"bob","seat":null,"class":"user"},{"session":"c2","user":"bob","seat":"seat0","class":"greeter"},{"session":"5","user":"owner","seat":"seat0","class":"user"}]\n' >"$T/sessions"
+  worker_started 4242
+  login_unlock auth bob
+  login_unlock account bob || fail "exit $?"
+  assert_eq "$(cat "$T/calls")" ""
+}
+
+test_notes_of_finished_attempts_go_away() {
+  setup
+  switch_stubs
+  worker_started 4242
+  mkdir -p -m 700 "$(notes)"
+  echo "1 bob" >"$(notes)/999999999"
+  echo "x" >"$(notes)/strange"
+  login_unlock auth owner
+  assert_no_file "$(notes)/999999999"
+  assert_no_file "$(notes)/strange"
+  assert_file "$(notes)/$W"
+}
+
+test_unlock_ignores_strange_accounts_and_stops_no_login() {
+  setup
+  switch_stubs
+  desktops
+  worker_started 4242
+  for who in greeter root nobody-here '../bob' ''; do
+    login_unlock auth "$who" || fail "failed auth of [$who]"
+    login_unlock account "$who" || fail "failed account of [$who]"
+  done
+  assert_eq "$(cat "$T/calls")" ""
+  login_unlock open_session bob || fail "failed a session step"
+  # Nowhere to write a note: the login goes on.
+  rm -rf "$T/run/omarchy-multiuser"
+  : >"$T/run/omarchy-multiuser"
+  login_unlock auth bob || fail "auth failed on an unwritable directory"
+  login_unlock account bob || fail "account failed on an unwritable directory"
+  assert_eq "$(cat "$T/calls")" ""
 }
 
 run_tests
