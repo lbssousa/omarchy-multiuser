@@ -39,11 +39,13 @@ automatic login puts a desktop there, and this package doesn't use it, so this
 matters only after `/etc/sddm.conf` or another tool has logged someone in that way.
 
 **System › Switch User** in the menu does the same from an open desktop, for
-anyone once there are two accounts: it locks this desktop, then opens the person's
-running session, where their own lock asks for their password, or the login screen.
+anyone once there are two accounts: it locks this desktop and shows the login screen,
+where the password finds the account and goes back to its desktop if it has one.
 With a desktop on the first console (SDDM's own automatic login) it offers to log out
-instead.
-A session left unlocked on another console is opened as it is, as Ctrl+Alt+F*n* would.
+instead. `omarchy-mu-user-switch <user>` goes straight to that person's running
+session, where their own lock asks for their password or takes their fingerprint,
+or to the login screen if they have none. A session left unlocked on another
+console is opened as it is, as Ctrl+Alt+F*n* would.
 
 `omarchy-mu-login` enables it once per account, as `lbssousa.lock`, in place of
 `omarchy.lock`. To go back: `omarchy plugin disable lbssousa.lock`; it stays off.
@@ -146,7 +148,7 @@ The recolor applies to everyone's login screen, so the menu offers it to
 administrators only.
 
 Full names come from GECOS: `chfn -f "Full Name" <user>`, or
-`omarchy-mu-user-add`, which asks for one. *System › Switch User* shows them.
+`omarchy-mu-user-add`, which asks for one.
 
 ### Under greetd
 

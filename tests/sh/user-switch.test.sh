@@ -18,7 +18,7 @@ setup() {
   stub omarchy-hyprland-session-locked 'exit ${NOT_LOCKED:-0}'
   stub sleep
   stub omarchy-notification-send
-  stub omarchy-menu-select 'printf "%b" "${CHOICE:-}"; exit ${MENU_STATUS:-0}'
+  stub omarchy-menu-select
   stub omarchy-shell '[[ $2 == switchUser ]] && echo "${IPC:-ok}"; exit 0'
   stub omarchy-mu-lock-action
   export SESSIONS='[{"session":"2","user":"ana","seat":"seat0","class":"user","tty":"tty2"},{"session":"5","user":"bia","seat":null,"class":"manager","tty":null},{"session":"6","user":"bia","seat":"seat0","class":"user","tty":"tty3"}]'
@@ -78,17 +78,27 @@ test_only_someone_else_with_an_account() {
   assert_not_contains "$calls" omarchy-system-lock
 }
 
-test_the_menu_lists_full_names_and_returns_the_account() {
+test_no_name_gets_the_login_screen_and_asks_nobody() {
   setup
-  CHOICE='Bia Reis\tbia' omarchy-mu-user-switch
-  assert_contains "$calls" "Bia Reis"
-  assert_contains "$calls" "loginctl activate 6"
+  omarchy-mu-user-switch
+  assert_contains "$calls" "omarchy-shell lock switchUser"
+  assert_not_contains "$calls" omarchy-menu-select
+  assert_not_contains "$calls" "loginctl activate"
+  [[ $(grep -n omarchy-system-lock "$calls" | cut -d: -f1) -lt $(grep -n switchUser "$calls" | cut -d: -f1) ]] ||
+    fail "showed the login screen before locking"
 }
 
-test_cancelling_the_menu_does_nothing() {
+test_no_name_with_an_automatic_login_is_offered_a_logout() {
   setup
-  MENU_STATUS=1 omarchy-mu-user-switch || fail "cancelling is no failure"
-  CHOICE='' omarchy-mu-user-switch || fail "an empty answer is no failure"
+  SESSIONS=$first_console omarchy-mu-user-switch
+  assert_contains "$calls" "Log out to let someone else sign in"
+  assert_not_contains "$calls" omarchy-system-lock
+}
+
+test_no_name_with_nobody_else_does_nothing() {
+  setup
+  stub getent 'printf "ana:x:1000:1000:Ana:/home/ana:/bin/bash\n"'
+  if omarchy-mu-user-switch 2>/dev/null; then fail "switched with nobody else"; fi
   assert_not_contains "$calls" omarchy-system-lock
 }
 
@@ -113,6 +123,13 @@ test_greetd_reaches_the_login_screen_from_the_first_console() {
   SESSIONS=$first_console omarchy-mu-user-switch cau
   assert_contains "$calls" "omarchy-shell lock switchUser"
   assert_not_contains "$calls" "omarchy-system logout"
+}
+
+test_greetd_reaches_the_login_screen_with_no_name() {
+  setup
+  greetd
+  SESSIONS=$first_console omarchy-mu-user-switch
+  assert_contains "$calls" "omarchy-shell lock switchUser"
 }
 
 test_greetd_with_every_console_taken_says_so_and_locks_nothing() {

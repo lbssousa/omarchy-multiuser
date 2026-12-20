@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- ***System › Switch User* goes straight to the login screen**, as the lock
+  screen's Switch user does, instead of asking whom to switch to first. The
+  password typed there finds the account and goes back to its desktop, unlocked,
+  under SDDM and greetd alike. `omarchy-mu-user-switch <user>` still goes
+  straight to that person's desktop, where their lock also takes a fingerprint.
+
 ## 0.21.0 (2026-12-19)
 
 - Resynced with Omarchy's `quattro` (the release after 4.6.1). Its
