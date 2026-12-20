@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.22.1 (2026-12-19)
 
 - **The login screen of *Switch user* takes the administrator's
   `greeter.d/hyprland.lua` again** (a monitor rule pinning the scale, say). Its
