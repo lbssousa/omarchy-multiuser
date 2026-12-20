@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.22.0 (2026-12-19)
 
 - ***System › Switch User* goes straight to the login screen**, as the lock
   screen's Switch user does, instead of asking whom to switch to first. The
