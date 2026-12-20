@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **The lock screen reacts the moment a finger touches the reader**, from
+  Omarchy's `quattro` (omacom/omarchy#19537): "Checking…" in the field and a
+  pulsing icon while the reader matches, a red dip for each finger it rejects,
+  and no idle blank under the finger. A touch on a dark screen wakes it only
+  when this session is the one on screen: the reader is shared, and the finger
+  may be the next user's, at the login screen or in their own session.
+
 ## 0.22.1 (2026-12-19)
 
 - **The login screen of *Switch user* takes the administrator's
