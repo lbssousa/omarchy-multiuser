@@ -1,14 +1,16 @@
 #!/bin/bash
 
-# omarchy:summary=Switch to another person's desktop, locking yours first
+# omarchy:summary=Lock this desktop and show the login screen, or another person's desktop
 # omarchy:args=[NAME]
 #
-# Their own desktop when they have one running, whose lock asks their password;
-# otherwise the login screen. Either way the password is typed on their side of
-# the switch, never here.
+# With no name, the login screen, as the lock screen's Switch user: the password
+# typed there finds the account and goes back to its desktop if it has one. With a
+# name, that person's own desktop when they have one running, whose lock asks their
+# password (or takes their fingerprint); otherwise the login screen. Either way the
+# password is typed on their side of the switch, never here.
 #
 # Usage: omarchy-mu-user-switch [<user>]
-#        omarchy-mu-user-switch --available   exits 0 when there is someone to pick
+#        omarchy-mu-user-switch --available   exits 0 when there is someone to switch to
 
 set -euo pipefail
 
@@ -29,31 +31,23 @@ if (( ${#others[@]} == 0 )); then
 fi
 
 name=${1:-}
-if [[ -z $name ]]; then
-  options=()
-  for other in "${others[@]}"; do
-    full_name=$(getent passwd "$other" | cut -d: -f5 | cut -d, -f1)
-    options+=("󰀄"$'\t'"${full_name:-$other}"$'\t'"$other")
-  done
-  # The label and the subtext come back: the subtext is the account.
-  choice=$(omarchy-menu-select "Switch to" "${options[@]}" -- --width 440) || exit 0
-  [[ -n $choice ]] || exit 0
-  name=${choice##*$'\t'}
+session=""
+if [[ -n $name ]]; then
+  grep -qx -- "$name" < <(printf '%s\n' "${others[@]}") || omu_die "There is no one else named $name."
+  session=$(loginctl list-sessions --json=short |
+    jq -r --arg user "$name" 'first(.[] | select(.user == $user and .seat == "seat0" and .class == "user") | .session) // empty')
 fi
-grep -qx -- "$name" < <(printf '%s\n' "${others[@]}") || omu_die "There is no one else named $name."
-
-session=$(loginctl list-sessions --json=short |
-  jq -r --arg user "$name" 'first(.[] | select(.user == $user and .seat == "seat0" and .class == "user") | .session) // empty')
+who=${name:-someone else}
 
 if [[ -z $session && $(omu_display_manager) == greetd ]]; then
   # greetd: a login screen on a console of its own, unless every one is taken.
   if [[ -z $(omu_greeter_session) ]] && ! omu_free_vt >/dev/null; then
-    omarchy-notification-send -u critical -g 󰍃 "No console left for $name" \
+    omarchy-notification-send -u critical -g 󰍃 "No console left for $who" \
       "Every console has someone signed in. Someone has to log out first."
     exit 0
   fi
 elif [[ -z $session ]] && ! omu_first_console_free; then
-  omarchy-notification-send -u critical -g 󰍃 "Log out to let $name sign in" \
+  omarchy-notification-send -u critical -g 󰍃 "Log out to let $who sign in" \
     "This desktop holds the console the login screen needs. Click to log out." \
     --exec omarchy-system logout
   exit 0
