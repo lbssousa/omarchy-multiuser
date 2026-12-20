@@ -202,6 +202,15 @@ autologin() {
     printf '%s %s %s\n' "$1" "$boot" "$(date +%s)" | omu_atomic_write "$OMU_LOGIN_TICKET" 600
 }
 
+# The login screen reads greeter.d as the greeter user, through the directory of
+# the slot records, which whatever writes those first makes root's alone (umask
+# 077). Others may pass through it, not list it; its records stay 600. Before
+# Switch user's console, which is done below, as much as the first console's.
+if { $greetd || [[ -n $switch_vt ]]; } && [[ -d $OMU_SLOT_DIR ]]; then
+  chmod go+x -- "$OMU_SLOT_DIR" ||
+    echo "omarchy-mu-login-select: the login screen can't read $OMU_SLOT_DIR/greeter.d" >&2
+fi
+
 if [[ -n $switch_vt ]]; then
   dir=${OMU_GREETD_CONFIG%/*}
   mkdir -p "$dir" || exit 1
@@ -214,14 +223,6 @@ if [[ -n $switch_vt ]]; then
   fi
   greetd_switch_config "$switch_vt" | omu_atomic_write "$dir/greetd-tty$switch_vt.toml" 644
   exit
-fi
-
-# The login screen reads greeter.d as the greeter user, through the directory of
-# the slot records, which whatever writes those first makes root's alone (umask
-# 077). Others may pass through it, not list it; its records stay 600.
-if { $greetd || [[ -n $switch_vt ]]; } && [[ -d $OMU_SLOT_DIR ]]; then
-  chmod go+x -- "$OMU_SLOT_DIR" ||
-    echo "omarchy-mu-login-select: the login screen can't read $OMU_SLOT_DIR/greeter.d" >&2
 fi
 
 # Omarchy's own omarchy-login-select decides once it ships: ours only takes its own

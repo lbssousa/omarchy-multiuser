@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **The login screen of *Switch user* takes the administrator's
+  `greeter.d/hyprland.lua` again** (a monitor rule pinning the scale, say). Its
+  console's start left before opening `/etc/omarchy-multiuser` to the greeter
+  user, which got "Permission denied" and Hyprland's own scale. A tmpfiles.d
+  rule also opens it at every boot and update, whatever closed it since.
+
 ## 0.22.0 (2026-12-19)
 
 - ***System › Switch User* goes straight to the login screen**, as the lock
