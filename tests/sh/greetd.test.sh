@@ -186,6 +186,15 @@ test_switch_users_login_screen_gets_a_console_of_its_own() {
   assert_no_file "$(conf)"
 }
 
+test_switch_users_login_screen_can_pass_through_to_its_overrides() {
+  setup
+  switch_stubs
+  local dir=$T/etc/omarchy-multiuser
+  mkdir -m 700 "$dir"
+  omarchy-mu-login-select --greetd-switch 3 || fail "exit $?"
+  assert_eq "$(stat -c %a "$dir")" 711
+}
+
 test_switch_takes_only_the_consoles_kept_for_it() {
   setup
   switch_stubs
